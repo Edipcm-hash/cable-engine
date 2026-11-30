@@ -48,6 +48,13 @@ namespace Cable
                         return TlsTestCommand.Run(args);
                     case "--run":
                         return RunCommand.Run(args);
+                    case "run":
+                        return Compat.SingBoxCompat.Run(args);
+                    case "version":
+                        Console.WriteLine(AppInfo.Product + " " + AppInfo.Version);
+                        return 0;
+                    case "check":
+                        return Compat.SingBoxCompat.Check(args);
                     case "--host":
                         return HostCommand.Run(args);
                     case "--dns-test":
@@ -81,6 +88,7 @@ namespace Cable
         }
     }
 }
+
 
 
 

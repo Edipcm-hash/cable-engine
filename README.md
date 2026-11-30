@@ -125,6 +125,14 @@ cable.exe --tun-test          :: adapter, address, route and capture proof
 cable.exe --dpi-test --full   :: data plane test against a pinned target
 ```
 
+### sing-box compatibility
+
+`cable.exe run -c config.json` starts the tunnel from a sing-box config — the subset WarpCord
+and NetCord generate (TUN inbound, WireGuard endpoint, DoH DNS, domain/process/path rules,
+`final`). `cable.exe check -c config.json` validates it and `cable.exe version` answers the
+version. That is why the legacy apps only had to replace `bin\sing-box.exe` with this binary:
+their config builder, scheduled tasks, status scripts and GUI keep working unchanged.
+
 ### Control API
 
 `127.0.0.1:<port>`, optional `X-Cable-Token` header.
@@ -167,4 +175,5 @@ Everything below was measured on Windows 11 25H2, x64, on a Turkish ISP line.
 
 MIT. Not affiliated with WireGuard (a registered trademark of Jason A. Donenfeld), Cloudflare
 or Discord. Use it within the laws of your country.
+
 

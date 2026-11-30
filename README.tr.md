@@ -124,6 +124,14 @@ cable.exe --tun-test          :: adaptör + adres + rota + yakalama kanıtı
 cable.exe --dpi-test --full   :: sabitlenmiş hedefle veri düzlemi testi
 ```
 
+### sing-box uyumlulugu
+
+`cable.exe run -c config.json` bir sing-box config'inden tuneli acar — WarpCord ve NetCord'un
+urettigi alt kume (TUN inbound, WireGuard endpoint, DoH DNS, alan adi/surec/yol kurallari,
+`final`). `cable.exe check -c config.json` dogrular, `cable.exe version` surumu soyler. Eski
+uygulamalarin yalnizca `bin\sing-box.exe` dosyasini bu ikiliyle degistirmesi bu yuzden yetti:
+config ureticileri, gorevleri, durum betikleri ve GUI aynen calisiyor.
+
 ### Kontrol API'si
 
 `127.0.0.1:<port>`, isteğe bağlı `X-Cable-Token` başlığı.
@@ -166,4 +174,5 @@ Aşağıdakilerin tamamı Windows 11 25H2, x64 ve bir Türk ISP hattında ölç�
 
 MIT. WireGuard (Jason A. Donenfeld'in tescilli markası), Cloudflare veya Discord ile bağlantılı
 değildir. Bulunduğun ülkenin yasalarına uygun kullan.
+
 
