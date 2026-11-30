@@ -1,0 +1,7 @@
+dist/
+*.log
+test/*.out
+test/*.err
+test/*.json
+obj/
+bin/
