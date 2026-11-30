@@ -1,5 +1,7 @@
 # Cable Engine
 
+Türkçe | **[English](README.md)**
+
 **Windows için sıfırdan C# ile yazılmış tünel/veri düzlemi motoru.** NestOfNET'in (WarpCord ve
 NetCord'un birleşik halefi) içindeki sing-box'ın yerini alır; ama hiçbir uygulamaya bağımlı
 olmayan, kendi başına çalışan bir projedir.
@@ -164,3 +166,4 @@ Aşağıdakilerin tamamı Windows 11 25H2, x64 ve bir Türk ISP hattında ölç�
 
 MIT. WireGuard (Jason A. Donenfeld'in tescilli markası), Cloudflare veya Discord ile bağlantılı
 değildir. Bulunduğun ülkenin yasalarına uygun kullan.
+

@@ -1,5 +1,7 @@
 # Cable Engine
 
+**[Türkçe](README.tr.md)** | English
+
 **A VPN/data-plane engine written from scratch in C# for Windows.** It replaces sing-box
 inside [NestOfNET](https://github.com/Edipcm-hash/NestOfNET) (the successor of WarpCord and
 NetCord), but it is a standalone project with no dependency on any app.
@@ -165,3 +167,4 @@ Everything below was measured on Windows 11 25H2, x64, on a Turkish ISP line.
 
 MIT. Not affiliated with WireGuard (a registered trademark of Jason A. Donenfeld), Cloudflare
 or Discord. Use it within the laws of your country.
+
