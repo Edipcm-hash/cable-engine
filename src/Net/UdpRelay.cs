@@ -20,6 +20,7 @@ namespace Cable.Net
         private sealed class Flow
         {
             public IPAddress Remote;
+            public IPAddress LocalAddress;
             public int RemotePort;
             public int AppPort;
             public int WarpPort;
@@ -100,13 +101,14 @@ namespace Cable.Net
                     response = DnsWire.BuildServFail(query, query.Length, id);
                 }
                 Interlocked.Increment(ref DnsAnswered);
-                byte[] reply = Ipv4.BuildUdp(server, serverPort, clientAddress, clientPort, response);
+                byte[] reply = BuildUdp(server, serverPort, clientAddress, clientPort, response);
                 _inject(reply);
             });
         }
 
         private void ForwardToWarp(byte[] packet, int payloadOffset, int payloadLength, IpPacket ip)
         {
+            if (ip.Destination.AddressFamily == AddressFamily.InterNetworkV6) return;   // no v6 over WG yet
             string key = ip.SourcePort + "|" + ip.Destination + "|" + ip.DestinationPort;
             Flow flow;
             lock (_gate) { _flows.TryGetValue(key, out flow); }
@@ -146,13 +148,22 @@ namespace Cable.Net
             lock (_gate) { _flows.TryGetValue(key, out flow); }
             if (flow == null)
             {
-                var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+                bool v6 = ip.Destination.AddressFamily == AddressFamily.InterNetworkV6;
+                var socket = new Socket(ip.Destination.AddressFamily, SocketType.Dgram, ProtocolType.Udp);
                 try
                 {
                     if (_physical != null)
                     {
-                        Interfaces.BindToInterface(socket, _physical.Index);
-                        socket.Bind(new IPEndPoint(_physical.Address, 0));
+                        if (v6)
+                        {
+                            Interfaces.BindToInterfaceV6(socket, _physical.Index);
+                            socket.Bind(new IPEndPoint(IPAddress.IPv6Any, 0));
+                        }
+                        else
+                        {
+                            Interfaces.BindToInterface(socket, _physical.Index);
+                            socket.Bind(new IPEndPoint(_physical.Address, 0));
+                        }
                     }
                     socket.Connect(new IPEndPoint(ip.Destination, ip.DestinationPort));
                 }
@@ -164,6 +175,7 @@ namespace Cable.Net
                 flow = new Flow();
                 flow.Remote = ip.Destination;
                 flow.RemotePort = ip.DestinationPort;
+                flow.LocalAddress = ip.Source;
                 flow.AppPort = ip.SourcePort;
                 flow.Socket = socket;
                 flow.Buffer = new byte[65535];
@@ -194,8 +206,8 @@ namespace Cable.Net
                     catch { return; }
                     if (read > 0)
                     {
-                        byte[] reply = Ipv4.BuildUdp(flow.Remote, flow.RemotePort, _tunnelAddress, flow.AppPort,
-                            Slice(flow.Buffer, read));
+                        byte[] reply = BuildUdp(flow.Remote, flow.RemotePort,
+                            flow.LocalAddress ?? _tunnelAddress, flow.AppPort, Slice(flow.Buffer, read));
                         _inject(reply);
                         Interlocked.Increment(ref PacketsDown);
                     }
@@ -203,6 +215,13 @@ namespace Cable.Net
                 }, null);
             }
             catch { }
+        }
+
+        private static byte[] BuildUdp(IPAddress source, int sourcePort, IPAddress destination, int destinationPort, byte[] payload)
+        {
+            if (source.AddressFamily == AddressFamily.InterNetworkV6)
+                return Ipv6.BuildUdp(source, sourcePort, destination, destinationPort, payload);
+            return Ipv4.BuildUdp(source, sourcePort, destination, destinationPort, payload);
         }
 
         private static byte[] Slice(byte[] source, int length)
@@ -228,7 +247,7 @@ namespace Cable.Net
             if (payloadLength <= 0) return;
             byte[] payload = new byte[payloadLength];
             Buffer.BlockCopy(packet, payloadOffset, payload, 0, payloadLength);
-            byte[] reply = Ipv4.BuildUdp(flow.Remote, flow.RemotePort, _tunnelAddress, flow.AppPort, payload);
+            byte[] reply = BuildUdp(flow.Remote, flow.RemotePort, flow.LocalAddress ?? _tunnelAddress, flow.AppPort, payload);
             _inject(reply);
             Interlocked.Increment(ref PacketsDown);
         }

@@ -281,7 +281,11 @@ namespace Cable.Engine
                         TcpStack v6Stack = _stack;
                         if (v6Stack != null) v6Stack.HandlePacket(packet, length);
                     }
-                    // UDP over IPv6 needs its own relay path; until then it is dropped, not leaked.
+                    else if (v6.Protocol == Ipv4.ProtocolUdp)
+                    {
+                        UdpRelay v6Relay = _udp;
+                        if (v6Relay != null) v6Relay.HandleFromTun(packet, length, v6);
+                    }
                 }
                 return;
             }

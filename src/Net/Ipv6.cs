@@ -50,6 +50,34 @@ namespace Cable.Net
             return true;
         }
 
+        /// <summary>IPv6 + UDP, the datagram half of the tunnel.</summary>
+        public static byte[] BuildUdp(IPAddress source, int sourcePort, IPAddress destination, int destinationPort, byte[] payload)
+        {
+            byte[] sourceBytes = source.GetAddressBytes();
+            byte[] destinationBytes = destination.GetAddressBytes();
+            int udpLength = 8 + payload.Length;
+            int total = 40 + udpLength;
+            var packet = new byte[total];
+
+            packet[0] = 0x60;
+            packet[4] = (byte)(udpLength >> 8);
+            packet[5] = (byte)udpLength;
+            packet[6] = Ipv4.ProtocolUdp;
+            packet[7] = 64;
+            Buffer.BlockCopy(sourceBytes, 0, packet, 8, 16);
+            Buffer.BlockCopy(destinationBytes, 0, packet, 24, 16);
+
+            int udp = 40;
+            Write16(packet, udp, sourcePort);
+            Write16(packet, udp + 2, destinationPort);
+            Write16(packet, udp + 4, udpLength);
+            Buffer.BlockCopy(payload, 0, packet, udp + 8, payload.Length);
+            int checksum = UpperLayerChecksum(packet, 8, 24, Ipv4.ProtocolUdp, udp, udpLength);
+            if (checksum == 0) checksum = 0xFFFF;
+            Write16(packet, udp + 6, checksum);
+            return packet;
+        }
+
         /// <summary>
         /// Builds the refusal for one captured packet. Returns null when there is nothing
         /// sensible to send (ICMP, extension headers, a truncated segment).

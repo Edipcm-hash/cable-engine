@@ -30,6 +30,7 @@ namespace Cable
             HandshakeLoopback(verbose);
             WireVectors(verbose);
             Ipv6Vectors(verbose);
+            Ipv6UdpLoopback(verbose);
             new Cable.Tcp.TcpSelfTest().Run(delegate(string name, bool ok, string detail) { Check(name, ok, detail); });
             AeadBench(verbose);
 
@@ -111,8 +112,76 @@ namespace Cable
                 unreachable != null && unreachable[6] == 58 && unreachable[40] == 1 && unreachable[41] == 4, null);
             if (unreachable != null) Check("ipv6: ICMPv6 checksum", V6ChecksumValid(unreachable, 58), null);
 
+            byte[] udp6 = Cable.Net.Ipv6.BuildUdp(System.Net.IPAddress.Parse("2001:db8::2"), 53,
+                System.Net.IPAddress.Parse("fd00:cab1:e::1"), 5353, new byte[] { 1, 2, 3, 4 });
+            Check("ipv6: UDP checksum", V6ChecksumValid(udp6, 17), null);
+
             Check("ipv6: uzantı başlığı reddedilir",
                 Cable.Net.Ipv6.BuildReject(V6WithHopByHop(), 40) == null, null);
+        }
+
+        /// <summary>
+        /// The v6 datagram path without a v6 line: a real UdpRelay against a real server on
+        /// ::1, with the reply captured where the TUN injection would happen.
+        /// </summary>
+        private static void Ipv6UdpLoopback(bool verbose)
+        {
+            System.Net.Sockets.UdpClient server = null;
+            var relay = (Cable.Net.UdpRelay)null;
+            try
+            {
+                server = new System.Net.Sockets.UdpClient(new System.Net.IPEndPoint(System.Net.IPAddress.IPv6Loopback, 0));
+                int port = ((System.Net.IPEndPoint)server.Client.LocalEndPoint).Port;
+                var echo = new System.Threading.Thread(delegate()
+                {
+                    try
+                    {
+                        while (true)
+                        {
+                            System.Net.IPEndPoint from = null;
+                            byte[] data = server.Receive(ref from);
+                            server.Send(data, data.Length, from);
+                        }
+                    }
+                    catch { }
+                });
+                echo.IsBackground = true;
+                echo.Start();
+
+                var injects = new List<byte[]>();
+                var gate = new object();
+                relay = new Cable.Net.UdpRelay(System.Net.IPAddress.Parse("fd00:cab1:e::1"), null, null,
+                    delegate(byte[] captured) { lock (gate) injects.Add(captured); }, null, null);
+
+                byte[] payload = Encoding.ASCII.GetBytes("v6-dgram");
+                byte[] packet = Cable.Net.Ipv6.BuildUdp(System.Net.IPAddress.Parse("fd00:cab1:e::1"), 5000,
+                    System.Net.IPAddress.Parse("::1"), port, payload);
+                Cable.Net.IpPacket ip;
+                Check("ipv6: UDP paketi ayrıştırma", Cable.Net.Ipv6.TryParse(packet, packet.Length, out ip), null);
+                relay.HandleFromTun(packet, packet.Length, ip);
+
+                byte[] reply = null;
+                for (int i = 0; i < 100 && reply == null; i++)
+                {
+                    System.Threading.Thread.Sleep(20);
+                    lock (gate) { if (injects.Count > 0) reply = injects[0]; }
+                }
+
+                Cable.Net.IpPacket replyIp = null;
+                bool parsed = reply != null && Cable.Net.Ipv6.TryParse(reply, reply.Length, out replyIp);
+                Check("ipv6: UDP yankısı tünelden döndü", parsed && replyIp != null && replyIp.DestinationPort == 5000, null);
+                if (parsed)
+                {
+                    string text = Encoding.ASCII.GetString(reply, 48, reply.Length - 48);
+                    Check("ipv6: UDP yükü aynı", text == "v6-dgram", text);
+                    Check("ipv6: UDP yanıt checksum", V6ChecksumValid(reply, 17), null);
+                }
+            }
+            finally
+            {
+                if (relay != null) relay.Dispose();
+                if (server != null) { try { server.Close(); } catch { } }
+            }
         }
 
         private static byte[] V6Tcp(int sourcePort, int destinationPort, int sequence)
