@@ -20,6 +20,8 @@ namespace Cable.Engine
 
         /// <summary>"off" or "block": in block mode IPv6 packets are captured and refused.</summary>
         public string IpV6 = "off";
+        /// <summary>Block scoped programs on the physical NIC so a crash cannot leak.</summary>
+        public bool FailClosed;
         public string V6CaptureAddress = "fd00:cab1:e::1";
         public int V6Prefix = 126;
 
@@ -63,6 +65,8 @@ namespace Cable.Engine
         public long PacketsIn;
         public long PacketsOut;
         public long V6Rejected;
+        public bool FailClosed;
+        public int BlockedPrograms;
         public int LatencyMs = -1;
         public long RxBps;
         public long TxBps;

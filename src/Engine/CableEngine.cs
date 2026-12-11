@@ -38,6 +38,7 @@ namespace Cable.Engine
         private WireGuardTunnel _wireGuard;
         private UdpRelay _udp;
         private Dns.DnsResolver _dns;
+        private KillSwitch _killSwitch;
         private long _wgPackets;
         private long _v6Rejected;
         private bool _routesInstalled;
@@ -125,6 +126,18 @@ namespace Cable.Engine
                             _profile.Mtu, out v6Error))
                         Log("uyarı: IPv6 bloğu etkin değil, v6 trafiği sızabilir: " + v6Error);
                 }
+            }
+
+            if (_profile.FailClosed)
+            {
+                _killSwitch = new KillSwitch(_physical.Name);
+                _killSwitch.Exclude(SelfPath());
+                List<string> programs = KillSwitch.ResolvePaths(_profile.ProcessNames);
+                if (_killSwitch.Install(programs))
+                    Log("kill switch: " + _killSwitch.Installed + " kural · " + _physical.Name);
+                else Log("uyarı: kill switch kurulamadı, kapsam düşerse gerçek hatta döner");
+                _status.FailClosed = true;
+                _status.BlockedPrograms = _killSwitch.Count;
             }
 
             _direct = new DirectDialer(_physical, _profile.DialTimeoutMs);
@@ -230,6 +243,7 @@ namespace Cable.Engine
             if (_dns != null) { try { _dns.Dispose(); } catch { } _dns = null; }
             RemoveRoutes();
             if (_tun != null) { try { _tun.Dispose(); } catch { } _tun = null; }
+            if (_killSwitch != null) { try { _killSwitch.RemoveAll(); } catch { } _killSwitch = null; }
             lock (_gate)
             {
                 _status.Running = false;
@@ -335,6 +349,8 @@ namespace Cable.Engine
                     _status.PacketsOut = tun.PacketsOut;
                 }
                 _status.V6Rejected = Interlocked.Read(ref _v6Rejected);
+                _status.FailClosed = _profile.FailClosed;
+                _status.BlockedPrograms = _killSwitch == null ? 0 : _killSwitch.Installed;
                 if (_wireGuard != null)
                 {
                     _status.HandshakeMs = _wireGuard.HandshakeRttMs;
@@ -534,6 +550,13 @@ namespace Cable.Engine
             {
                 if (_profile.AllApps && !IsPrivate(syn.Destination)) scoped = true;
             }
+            if (scoped && _profile.FailClosed && _killSwitch != null && owner != null &&
+                !string.IsNullOrEmpty(owner.ImagePath))
+            {
+                KillSwitch guard = _killSwitch;
+                string imagePath = owner.ImagePath;
+                ThreadPool.QueueUserWorkItem(delegate { try { guard.Ensure(imagePath); } catch { } });
+            }
             if (!scoped) return _direct;
 
             if (_primary != null) return _primary;
@@ -554,6 +577,12 @@ namespace Cable.Engine
                     owner.ImagePath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return true;
             }
             return false;
+        }
+
+        private static string SelfPath()
+        {
+            try { return System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName; }
+            catch { return ""; }
         }
 
         private static bool IsPrivate(IPAddress address)

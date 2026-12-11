@@ -47,6 +47,11 @@ adları tünelden geçer, geri kalan her şey normal hattında ve gerçek IP'sin
 - **Zehirlenemeyen DNS.** UDP/53 kaçırılır, **tünelin içinden** DoH ile çözülür, TTL önbelleği
   tutulur ve cevaplar etiketlenir; böylece alan adı kuralı o adrese giden sonraki bağlantıları
   da eşleyebilir.
+- **Fail-closed (`--fail-closed`).** Tünel açıkken her kapsam içi programın fiziksel arayüzdeki
+  çıkışı güvenlik duvarı kuralıyla bloklanır; tek yolu TUN kalır. Motorun kendi ikilisi muaftır
+  (dialer'ı NIC'i kullanır). Motor öldürülürse rotalar gider ama kurallar kalır: uygulama
+  gerçek hatta dönemez. Sonraki açılış kuralları (`Cable-Block-*`) yeniler, temiz kapanış
+  kaldırır.
 - **IPv6 yakalanır, sızmaz.** `--ipv6 block` ile TUN adaptörüne `::/1` ve `8000::/1`
   rotaları ile bir yakalama adresi verilir; her v6 paketi TCP RST veya ICMPv6 port unreachable
   ile yanıtlanır. Kapsam içi uygulama gerçek v6 hattından sessizce çıkamaz: bir saniye içinde

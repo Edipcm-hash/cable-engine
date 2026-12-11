@@ -79,6 +79,8 @@ namespace Cable.Host
         public string IpV6 { get; set; }
         /// <summary>Explicit wintun.dll path; empty keeps the profile default.</summary>
         public string WintunPath { get; set; }
+        /// <summary>Block scoped programs on the physical NIC so a crash cannot leak.</summary>
+        public bool FailClosed { get; set; }
 
         private void DialersTrace()
         {
@@ -281,6 +283,7 @@ namespace Cable.Host
             profile.UseDnsTagScope = true;
             if (!string.IsNullOrEmpty(IpV6)) profile.IpV6 = IpV6;
             if (!string.IsNullOrEmpty(WintunPath)) profile.WintunPath = WintunPath;
+            profile.FailClosed = FailClosed;
             if (!string.IsNullOrEmpty(OutboundUri))
             {
                 OutboundSpec outbound;
@@ -350,6 +353,8 @@ namespace Cable.Host
             json.Append("\"packetsIn\":").Append(status.PacketsIn).Append(",");
             json.Append("\"packetsOut\":").Append(status.PacketsOut).Append(",");
             json.Append("\"v6Rejected\":").Append(status.V6Rejected).Append(",");
+            json.Append("\"failClosed\":").Append(status.FailClosed ? "true" : "false").Append(",");
+            json.Append("\"blockedPrograms\":").Append(status.BlockedPrograms).Append(",");
             json.Append("\"bytesUp\":").Append(status.BytesUp).Append(",");
             json.Append("\"bytesDown\":").Append(status.BytesDown).Append(",");
             json.Append("\"handshakeMs\":").Append(status.HandshakeMs).Append(",");

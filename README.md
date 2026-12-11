@@ -48,6 +48,11 @@ go through the tunnel, everything else keeps the normal route and the real IP.
 - **DNS that cannot be poisoned.** UDP/53 is intercepted, resolved over DoH *through the
   tunnel*, cached by TTL, and the answers are tagged so a domain rule can match later
   connections to that address.
+- **Fail-closed (`--fail-closed`).** While the tunnel is up, each scoped program is blocked on
+  the *physical* interface by a firewall rule, so its only path is the TUN. The engine binary
+  itself is exempt (its dialer owns the NIC). If the engine is killed the routes disappear but
+  the rules stay, which is the point: the app cannot fall back to the real line. The next start
+  replaces the rules (`Cable-Block-*`) and a clean stop removes them.
 - **IPv6 is captured, not leaked.** With `--ipv6 block` the TUN adapter gets `::/1` and
   `8000::/1` plus a capture address, and every v6 packet is answered with a TCP RST or an
   ICMPv6 port unreachable. A scoped app cannot silently leave on the real v6 line: it fails in

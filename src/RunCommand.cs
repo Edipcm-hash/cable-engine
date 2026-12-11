@@ -30,6 +30,7 @@ namespace Cable
             int hold = 0;
             string outbound = "";
             string ipv6 = "off";
+            bool failClosed = false;
             var extraScope = new System.Collections.Generic.List<string>();
 
             for (int i = 1; i < args.Length; i++)
@@ -46,6 +47,7 @@ namespace Cable
                 if (args[i] == "--plain") { plain = true; continue; }
                 if (args[i] == "--outbound" && i + 1 < args.Length) { outbound = args[++i]; continue; }
                 if (args[i] == "--ipv6" && i + 1 < args.Length) { ipv6 = args[++i]; continue; }
+                if (args[i] == "--fail-closed") { failClosed = true; continue; }
                 if (args[i] == "--hold" && i + 1 < args.Length) { int.TryParse(args[++i], out hold); continue; }
                 if (args[i] == "--scope" && i + 1 < args.Length)
                 {
@@ -58,6 +60,7 @@ namespace Cable
             profile.Mode = mode;
             profile.WintunPath = wintun;
             profile.IpV6 = ipv6;
+            profile.FailClosed = failClosed;
             profile.FragPort = fragPort;
             if (!string.IsNullOrEmpty(outbound))
             {

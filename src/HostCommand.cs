@@ -48,6 +48,7 @@ namespace Cable
             string scopeFile = "";
             string outbound = "";
             string ipv6 = "off";
+            bool failClosed = false;
             string wintun = "";
             for (int i = 1; i < args.Length; i++)
             {
@@ -55,6 +56,7 @@ namespace Cable
                 if (args[i] == "--adapter" && i + 1 < args.Length) { adapter = args[++i]; continue; }
                 if (args[i] == "--outbound" && i + 1 < args.Length) { outbound = args[++i]; continue; }
                 if (args[i] == "--ipv6" && i + 1 < args.Length) { ipv6 = args[++i]; continue; }
+                if (args[i] == "--fail-closed") { failClosed = true; continue; }
                 if (args[i] == "--wintun" && i + 1 < args.Length) { wintun = args[++i]; continue; }
             }
             var host = new ControlHost(port, token, accountPath, scope, domains, logPath);
@@ -62,6 +64,7 @@ namespace Cable
             host.AdapterName = adapter;
             host.OutboundUri = outbound;
             host.IpV6 = ipv6;
+            host.FailClosed = failClosed;
             host.WintunPath = wintun;
             host.Run();
             Console.WriteLine("CABLE_READY " + host.Port);

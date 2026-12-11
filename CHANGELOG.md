@@ -2,7 +2,22 @@
 
 ## 2.0.0-dev — kendi sunucun (devam ediyor)
 
-'### IPv6: yakala ve reddet
+''### Fail-closed kill switch
+
+- `--fail-closed`: kapsam içi her program için **fiziksel arayüzde** çıkış blok kuralı
+  (`Cable-Block-*`) kurulur; TUN yolu açık kalır. Motorun kendi ikilisi kuraldan muaftır —
+  yoksa dialer'ın kendi soketleri de bloklanır ve tünel kendini kilitler (bu, ilk denemede
+  yakalandı: `cable.exe` kapsamdaydı).
+- Çökme senaryosunda rotalar gider, kurallar kalır: kapsam içi uygulama gerçek hatta dönemez.
+  Sonraki açılış önce eski `Cable-Block-*` kurallarını siler, sonra yenilerini kurar.
+- Kapsam içi yeni bir uygulama görüldüğünde kural akış yolunda değil, iş parçacığı havuzunda
+  eklenir; paket işleme beklemez.
+- `/v1/status`: `failClosed`, `blockedPrograms`.
+- **Canlı kanıt** (`test\killswitch.ps1`): kural kuruldu, kapsam içi curl tünelden 200 aldı,
+  süreç `kill -9` ile öldürüldükten sonra kural durdu ve curl gerçek hatta çıkamadı (000),
+  temizlikten sonra internet geri geldi — **7/7**.
+
+### IPv6: yakala ve reddet'
 
 - `--ipv6 block`: TUN adaptörüne `fd00:cab1:e::1/126` yakalama adresi ile `::/1` ve `8000::/1`
   rotaları kurulur; gelen her v6 paketi TCP RST (SYN'e RST|ACK) veya ICMPv6 port unreachable
