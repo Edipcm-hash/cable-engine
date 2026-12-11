@@ -2,6 +2,10 @@
 
 Türkçe | **[English](README.md)**
 
+![lisans](https://img.shields.io/badge/license-MIT-blue)
+![platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-lightgrey)
+![testler](https://img.shields.io/badge/tests-76%2F76-brightgreen)
+
 **Windows için sıfırdan C# ile yazılmış tünel/veri düzlemi motoru.** NestOfNET içindeki
 sing-box'ın yerini alır ve tek başına da çalışır: tek yürütülebilir dosya ve imzalı wintun
 sürücüsü; indirme yok, config dosyası yok, başka üçüncü taraf ikili yok.
@@ -14,6 +18,9 @@ Cable Engine --run --mode dpi --scope curl.exe
   nslookup discord.com 1.1.1.1              -> 162.159.137.232  (zehirleme atlatıldı)
   Discord istemcisi (gerçek, D:\Discord)    -> [GatewaySocket] [CONNECTED]
 ```
+
+> **2.0.0'da yeni:** kendi sunucun (SOCKS5 · HTTP CONNECT · VLESS/TLS), yedek zinciri ve profil
+> dosyası, IPv6 yakalama/tünel modu ve fail-closed kill switch.
 
 ![Mimari](docs/images/architecture.svg)
 

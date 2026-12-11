@@ -2,6 +2,10 @@
 
 **[Türkçe](README.tr.md)** | English
 
+![license](https://img.shields.io/badge/license-MIT-blue)
+![platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-lightgrey)
+![tests](https://img.shields.io/badge/tests-76%2F76-brightgreen)
+
 **A tunnel and data-plane engine written from scratch in C# for Windows.** It replaces sing-box
 inside [NestOfNET](https://github.com/Edipcm-hash/NestOfNET) and stands on its own: one
 executable plus the signed wintun driver, no download, no config files.
@@ -14,6 +18,9 @@ Cable Engine --run --mode dpi --scope curl.exe
   nslookup discord.com 1.1.1.1              -> 162.159.137.232  (poisoning bypassed)
   Discord client (real, D:\Discord)         -> [GatewaySocket] [CONNECTED]
 ```
+
+> **New in 2.0.0:** your own server (SOCKS5 · HTTP CONNECT · VLESS/TLS), failover chains and
+> profile files, IPv6 capture and tunnel mode, and a fail-closed kill switch.
 
 ![Architecture](docs/images/architecture-en.svg)
 
