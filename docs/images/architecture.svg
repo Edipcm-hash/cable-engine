@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="470" viewBox="0 0 1000 470" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#8b949e"/>
+    </marker>
+  </defs>
+
+  <rect width="1000" height="470" fill="#0d1117"/>
+  <text x="30" y="32" fill="#c9d1d9" font-size="20" font-weight="600">Cable Engine 2.0 — veri düzlemi</text>
+  <text x="970" y="32" fill="#8b949e" font-size="13" text-anchor="end">MIT · .NET Framework 4.8 · tek süreç</text>
+
+  <rect x="30" y="60" width="170" height="130" rx="10" fill="#161b22" stroke="#30363d"/>
+  <text x="46" y="86" fill="#58a6ff" font-size="15" font-weight="600">Uygulamalar</text>
+  <text x="46" y="112" fill="#c9d1d9" font-size="13">Discord</text>
+  <text x="46" y="134" fill="#c9d1d9" font-size="13">tarayıcı</text>
+  <text x="46" y="156" fill="#c9d1d9" font-size="13">curl.exe</text>
+  <text x="46" y="178" fill="#8b949e" font-size="12">kapsam dışı: gerçek hat</text>
+
+  <rect x="240" y="60" width="200" height="130" rx="10" fill="#161b22" stroke="#30363d"/>
+  <text x="256" y="86" fill="#58a6ff" font-size="15" font-weight="600">wintun TUN</text>
+  <text x="256" y="110" fill="#c9d1d9" font-size="13">172.20.0.1/30 · yakalama</text>
+  <text x="256" y="131" fill="#c9d1d9" font-size="13">fd00:cab1:e::1/126 · v6</text>
+  <text x="256" y="152" fill="#c9d1d9" font-size="13">WARP /32 · çıkış</text>
+  <text x="256" y="174" fill="#8b949e" font-size="12">MTU 1280</text>
+
+  <rect x="240" y="250" width="200" height="60" rx="10" fill="#161b22" stroke="#30363d"/>
+  <text x="256" y="278" fill="#c9d1d9" font-size="14" font-weight="600">PacketPump</text>
+  <text x="256" y="298" fill="#8b949e" font-size="12">IPv4 / IPv6 ayrıştırma</text>
+
+  <rect x="480" y="60" width="200" height="90" rx="10" fill="#161b22" stroke="#30363d"/>
+  <text x="496" y="86" fill="#58a6ff" font-size="15" font-weight="600">TcpStack</text>
+  <text x="496" y="110" fill="#c9d1d9" font-size="13">yerel sonlandırıcı</text>
+  <text x="496" y="132" fill="#8b949e" font-size="12">SYN-ACK · pencere · RTO</text>
+
+  <rect x="480" y="170" width="200" height="90" rx="10" fill="#161b22" stroke="#30363d"/>
+  <text x="496" y="196" fill="#58a6ff" font-size="15" font-weight="600">UdpRelay</text>
+  <text x="496" y="220" fill="#c9d1d9" font-size="13">DNS kaçırma · UDP NAT</text>
+  <text x="496" y="242" fill="#8b949e" font-size="12">v4 ve v6</text>
+
+  <rect x="720" y="60" width="160" height="90" rx="10" fill="#161b22" stroke="#30363d"/>
+  <text x="736" y="86" fill="#58a6ff" font-size="15" font-weight="600">Kapsam</text>
+  <text x="736" y="110" fill="#c9d1d9" font-size="13">süreç · alan adı</text>
+  <text x="736" y="132" fill="#8b949e" font-size="12">allApps → kural → final</text>
+
+  <rect x="720" y="170" width="160" height="150" rx="10" fill="#161b22" stroke="#30363d"/>
+  <text x="736" y="196" fill="#58a6ff" font-size="15" font-weight="600">Çıkışlar</text>
+  <text x="736" y="220" fill="#c9d1d9" font-size="12">direct · dpi · warp</text>
+  <text x="736" y="240" fill="#c9d1d9" font-size="12">socks5 · http · vless</text>
+  <text x="736" y="262" fill="#8b949e" font-size="12">zincir: ilk başarılı</text>
+  <text x="736" y="292" fill="#8b949e" font-size="12">v6: dpi/direct</text>
+
+  <rect x="720" y="360" width="250" height="80" rx="10" fill="#161b22" stroke="#30363d"/>
+  <text x="736" y="386" fill="#58a6ff" font-size="15" font-weight="600">İnternet</text>
+  <text x="736" y="410" fill="#c9d1d9" font-size="13">WARP · kendi sunucun</text>
+  <text x="736" y="430" fill="#8b949e" font-size="12">gerçek hat yalnız kapsam dışında</text>
+
+  <line x1="200" y1="125" x2="234" y2="125" stroke="#8b949e" stroke-width="2" marker-end="url(#a)"/>
+  <text x="202" y="116" fill="#8b949e" font-size="11">paket</text>
+
+  <line x1="340" y1="190" x2="340" y2="244" stroke="#8b949e" stroke-width="2" marker-end="url(#a)"/>
+
+  <path d="M 440 265 L 460 265 L 460 105 L 474 105" fill="none" stroke="#8b949e" stroke-width="2" marker-end="url(#a)"/>
+  <text x="466" y="188" fill="#8b949e" font-size="11">TCP</text>
+
+  <path d="M 440 285 L 460 285 L 460 215 L 474 215" fill="none" stroke="#8b949e" stroke-width="2" marker-end="url(#a)"/>
+  <text x="466" y="305" fill="#8b949e" font-size="11">UDP</text>
+
+  <line x1="680" y1="105" x2="714" y2="105" stroke="#8b949e" stroke-width="2" marker-end="url(#a)"/>
+  <text x="682" y="96" fill="#8b949e" font-size="11">karar</text>
+
+  <line x1="680" y1="215" x2="714" y2="215" stroke="#8b949e" stroke-width="2" marker-end="url(#a)"/>
+  <text x="676" y="206" fill="#8b949e" font-size="11">akış</text>
+
+  <line x1="800" y1="150" x2="800" y2="164" stroke="#8b949e" stroke-width="2" marker-end="url(#a)"/>
+
+  <line x1="800" y1="320" x2="800" y2="354" stroke="#8b949e" stroke-width="2" marker-end="url(#a)"/>
+  <text x="808" y="340" fill="#8b949e" font-size="11">seçilen çıkış</text>
+
+  <text x="30" y="452" fill="#8b949e" font-size="12">Kontrol API: 127.0.0.1:9098 · /v1/status · /v1/command · Telemetri: rx/tx, 60 nokta, gecikme, uygulama bazlı</text>
+</svg>

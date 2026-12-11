@@ -2,12 +2,11 @@
 
 Türkçe | **[English](README.md)**
 
-**Windows için sıfırdan C# ile yazılmış tünel/veri düzlemi motoru.** NestOfNET'in (WarpCord ve
-NetCord'un birleşik halefi) içindeki sing-box'ın yerini alır; ama hiçbir uygulamaya bağımlı
-olmayan, kendi başına çalışan bir projedir.
+**Windows için sıfırdan C# ile yazılmış tünel/veri düzlemi motoru.** NestOfNET içindeki
+sing-box'ın yerini alır ve tek başına da çalışır: tek yürütülebilir dosya ve imzalı wintun
+sürücüsü; indirme yok, config dosyası yok, başka üçüncü taraf ikili yok.
 
-Sürüm **2.0.0** · MIT · Windows 10 1809+ / 11 (x64) · .NET Framework 4.8 · SDK yok, NuGet yok,
-Python yok, kurulumda indirme yok.
+**2.0.0** · MIT · Windows 10 1809+ / 11 (x64) · .NET Framework 4.8 · SDK yok, NuGet yok, Python yok.
 
 ```
 Cable Engine --run --mode dpi --scope curl.exe
@@ -16,210 +15,216 @@ Cable Engine --run --mode dpi --scope curl.exe
   Discord istemcisi (gerçek, D:\Discord)    -> [GatewaySocket] [CONNECTED]
 ```
 
+![Mimari](docs/images/architecture.svg)
+
 ---
 
 ## 1. Ne işe yarar?
 
-NestOfNET veri düzlemi olarak **sing-box** kullanıyordu. Çalışıyordu ama bedeli vardı:
+NestOfNET veri düzlemi olarak **sing-box** kullanıyordu. Çalışıyordu, ama bedeli vardı: ilk
+bağlantıda 33 MB indirme, MIT projenin içinde GPL-3.0 kod, her bağlantıda JSON config ve
+`sing-box check` için süreç doğurma, trafik için ikinci portta Clash API, antivirüsün sevmediği
+imzalanamaz üçüncü taraf ikili.
 
-| sing-box sorunu | Cable Engine ne yapıyor |
-|---|---|
-| İlk bağlantıda 33 MB indirme (açılmış 82 MB) | **indirme yok** — uygulamayla gelen 147 KB'lık `cable.exe` |
-| MIT projenin içinde GPL-3.0 kod | **yalnız MIT**, tamamı burada yazıldı, üçüncü taraf ikili yok |
-| her bağlantıda JSON config + `sing-box check` için süreç doğurma | tipli profil, config dosyası yok |
-| trafik ve "en çok kullanan uygulamalar" için ikinci portta Clash API | aynı süreç kendi telemetrisini veriyor |
-| antivirüs ve Smart App Control'ün sevmediği, imzalanamayan üçüncü taraf ikili | kendi derlediğin, imzalanabilir tek yürütülebilir dosya |
-| WARP ucu sınamak için aday başına tam bir sing-box süreci | süreç içi sınama, birkaç milisaniye |
-
-Amaç hiçbir zaman "bir VPN" değildi. Amaç **bölünmüş tünel**: yalnız listelediğin süreçler ve alan
-adları tünelden geçer, geri kalan her şey normal hattında ve gerçek IP'sinde kalır.
+Cable Engine aynı işi bu depodan derlenen tek bir ~200 KB'lık dosyayla yapar. Amaç hiçbir zaman
+"bir VPN" değildi: amaç **bölünmüş tünel** — yalnız listelediğin süreçler ve alan adları tünelden
+geçer, geri kalan her şey normal hatta ve gerçek IP'sinde kalır.
 
 ## 2. Neler yapıyor?
 
-- **Süreç ve alan adı bazlı bölünmüş tünel.** Windows'un TCP/UDP sahiplik tabloları, yakalanan
-  bağlantıyı açan görüntü yoluna kadar geri götürür; süreç, yol öneki, alan adı veya "her şey"
-  kapsamla eşleşiyorsa bağlantı tünellenir.
-- **İki çıkış modu**
-  - `dpi` — TLS ClientHello **iki TLS kaydına** bölünür, kesim SNI'ın tam ortasındadır, kayıtlar
-    3 ms aralıkla gider. ISP filtresi tam bir alan adı görmez; sürücü gerekmez, IP gizlenmez.
-  - `warp` — sıfırdan yazılmış **WireGuard** (Noise_IKpsk2, BLAKE2s, ChaCha20-Poly1305, X25519,
-    Cloudflare `reserved` baytları, keepalive/rekey) IP paketlerini Cloudflare WARP'a taşır.
+- **Süreç ve alan adı bazlı bölünmüş tünel.** Windows sahiplik tabloları yakalanan bağlantıyı
+  açan görüntüye kadar geri götürür; alan adı kuralları DNS yanıtlarını ve TLS SNI'ı eşler.
+- **İki yakalama modu** — `dpi` TLS ClientHello'yu SNI ortasından böler (ada dayalı filtreyi
+  atlatır, sürücü yok, IP görünür); `warp` sıfırdan yazılmış WireGuard istemcisiyle Cloudflare
+  WARP'a gider (IP gizlenir).
+- **Kendi sunucun.** SOCKS5, HTTP CONNECT ve VLESS (TCP/TLS); yedek zinciri ve profil dosyası
+  (ya da base64 abonelik bloğu) ile birden çok sunucu.
+- **Sızıntısız IPv6.** `--ipv6 block` v6'yı yakalar, RST/ICMPv6 ile reddeder; `--ipv6 tunnel`
+  v6 TCP ve UDP'yi tünelden taşır.
+- **Fail-closed.** `--fail-closed` kapsam içi her programı fiziksel arayüzde bloklar; motor
+  çökse bile uygulama gerçek hatta dönemez.
 - **Zehirlenemeyen DNS.** UDP/53 kaçırılır, **tünelin içinden** DoH ile çözülür, TTL önbelleği
-  tutulur ve cevaplar etiketlenir; böylece alan adı kuralı o adrese giden sonraki bağlantıları
-  da eşleyebilir.
-- **Fail-closed (`--fail-closed`).** Tünel açıkken her kapsam içi programın fiziksel arayüzdeki
-  çıkışı güvenlik duvarı kuralıyla bloklanır; tek yolu TUN kalır. Motorun kendi ikilisi muaftır
-  (dialer'ı NIC'i kullanır). Motor öldürülürse rotalar gider ama kurallar kalır: uygulama
-  gerçek hatta dönemez. Sonraki açılış kuralları (`Cable-Block-*`) yeniler, temiz kapanış
-  kaldırır.
-- **IPv6 yakalanır, sızmaz.** `--ipv6 block` ile TUN adaptörüne `::/1` ve `8000::/1`
-  rotaları ile bir yakalama adresi verilir; her v6 paketi TCP RST veya ICMPv6 port unreachable
-  ile yanıtlanır. Kapsam içi uygulama gerçek v6 hattından sessizce çıkamaz: bir saniye içinde
-  başarısız olur ve v4'e düşer. `/v1/status` içindeki `v6Rejected` bunları sayar.
-- **UDP.** Discord sesi ve QUIC: `warp` modunda WireGuard'a paket NAT, `dpi` modunda akış başına
-  fiziksel soket.
-- **İnternet bacağında çekirdek TCP.** `warp` modunda uygulamanın TCP'si yerelde sonlandırılır,
-  sonra TUN adaptöründeki WARP adresine bağlanan Windows yığını tarafından yeniden açılır.
-  Tıkanıklık denetimi, SACK, yeniden gönderim, PMTUD çekirdekte kalır; motor sadece paketleri
-  WireGuard'a sokup çıkarır.
-- **Kendi telemetrisi.** Saniyelik rx/tx ve 60 noktalık geçmiş, 15 saniyede bir gecikme ölçümü,
-  açık bağlantı sayısı, uygulama bazlı trafik, olay günlüğü — Clash API yok.
-- **Loopback'te JSON kontrol API'si.** Bir GUI veya betik tüneli başlatabilir, durdurabilir,
-  kapsamı değiştirebilir ve izleyebilir.
+  tutulur ve cevaplar etiketlenir.
+- **Kendi telemetrisi ve loopback JSON kontrol API'si** — Clash yok, ikinci port yok.
+- **sing-box uyumluluğu**: eski uygulamaların ürettiği alt küme için `sing-box.exe` yerine
+  `cable.exe` koymak yeter; config üreticileri, görevler ve GUI aynen çalışır.
 
-## 3. Mimari
+## 3. Hızlı başlangıç
 
-```
-                    TUN adaptörü (wintun, MTU 1280)
-  172.20.0.1/30  ── yakalama: uygulamaların paketleri
-  WARP /32       ── çıkış: kendi soketlerimiz, kaynak adresten ayırt edilir
-        │
-        ▼
-   PacketPump ──► TcpStack   (SYN-ACK, pencere, RTO, FIN/TIME_WAIT)
-        │             └── Relay ──► dialer: frag (TLS bölme) │ direct │ warp
-        ├──► UdpRelay   ──► DNS kaçırma (DoH) │ paket NAT │ soket
-        └──► WireGuardTunnel  (warp modu, iki yönde iç paketler)
+```bat
+build.ps1                 :: dist\cable.exe
+build.ps1 -Selftest       :: derle + 69 vektör testi
 ```
 
-| Klasör | İçerik |
-|---|---|
-| `src/Wg` | BLAKE2s, HMAC/HKDF, ChaCha20-Poly1305, X25519, Noise el sıkışması, taşıma, replay penceresi |
-| `src/Tun` | wintun P/Invoke, adaptör/oturum, MTU, LUID↔indeks |
-| `src/Tcp` | TCP tel formatı ve sonlandırıcı durum makinesi |
-| `src/Net` | IPv4/UDP/TCP kurgu-ayrıştırma, egress akışları, dialer'lar, TLS parçalayıcı, süreç sahibi, rotalar, UDP NAT |
-| `src/Dns` | DNS tel formatı ve DoH çözümleyici |
-| `src/Engine` | profil, kapsam kuralları, rotalar, telemetri, tünel yaşam döngüsü |
-| `src/Host` | loopback JSON kontrol host'u |
-| `test/` | kabul matrisi, soak, Python referans uygulamaları, devralma yardımcısı |
+`wintun.dll` dosyasını `cable.exe` yanına koy (veya `--wintun <yol>` ver), sonra yönetici olarak:
 
-### İki bacak
+```bat
+cable.exe --run --mode auto --scope Discord.exe --hold 60
+```
 
-En önemli tasarım kararı: **uygulama bacağı ile internet bacağı ayrı TCP bağlantılarıdır.**
-Uygulamanın TCP'sini `TcpStack` yerel bir bağlantıda sonlandırır (RTT ≈ 0, kayıp yok), bu yüzden
-basit bir yığın yeter. İnternet bacağını modun dialer'ı açar — WARP'ta çekirdek üzerinden, DPI'da
-kendi parçalayıcı dialer'ımızla. Motorun tıkanıklık denetimi yazmamasının nedeni budur.
+İkinci pencerede doğrula:
 
-## 4. Modlar ve kapsam
+```bat
+curl.exe https://discord.com/api/v9/gateway     :: tünelden 200
+curl.exe https://api.ipify.org                  :: gerçek IP (kapsam dışı)
+```
 
-| Mod | Ne zaman | IP gizlenir | Not |
+![cable.exe --help](docs/images/help.png)
+
+`cable.exe --help` bütün komutları yazar. Ayrıntılı kılavuz: [docs/KULLANIM.md](docs/KULLANIM.md).
+
+## 4. Nasıl kullanılır
+
+### Modlar
+
+| Mod | Ne yapar | IP gizlenir | Ne zaman |
 |---|---|---|---|
-| `warp` | Cloudflare WARP yanıt veriyorsa | evet | WireGuard, UDP/ses tünelli |
-| `dpi` | WARP engelliyse (bazı Türk ISP'leri) | hayır | TLS kayıt bölme, sürücü yok |
-| `auto` | varsayılan | — | WARP uçlarını sınar, olmazsa `dpi`'a düşer |
+| `warp` | Cloudflare WARP'a WireGuard | evet | hattın WARP'a izin veriyorsa |
+| `dpi` | SNI ortasından TLS kayıt bölme | hayır | WARP engelliyse |
+| `auto` | WARP'ı sınar, `dpi`'a düşer | — | varsayılan |
 
-Kapsam sırası: `allApps` → alan adı soneki → süreç imza adı → çalıştırılabilir yol öneki.
-NestOfNET'in `scope.json`'u doğrudan okunur (`allApps`, `processNames`, `domainSuffixes`,
-`pathRegexes`; regex'ler düz yol öneki olarak kullanılır).
+### Kapsam
 
-### Çıkışlar (outbound)
+Kurallar sırayla: `allApps` → alan adı soneki → süreç imza adı → yol öneki → doğrudan.
+NestOfNET'in `scope.json`'u doğrudan okunur:
 
-Kapsam içi trafik varsayılan olarak modun çıkışından (`warp` veya `dpi`) gider. Bir profil bu
-bacak için başka bir çıkış adlandırabilir — yakalama tarafı, TCP sonlandırıcı ve kapsam kuralları
-değişmez:
-
-| URI | Ne yapar |
-|---|---|
-| `direct://` | fiziksel NIC, tünel yok |
-| `dpi://` | süreç içi TLS parçalayıcı |
-| `warp://` | Cloudflare WARP'a WireGuard |
-| `socks5://kullanıcı:şifre@host:1080` | SOCKS5; alan adı hedefini proxy çözer |
-| `http://kullanıcı:şifre@host:8080` | HTTP CONNECT, isteğe bağlı Basic kimlik |
-| `vless://uuid@host:443?security=tls&sni=example.com&insecure=1` | VLESS/TCP, isteğe bağlı TLS |
-
-```bat
-cable.exe --run --outbound "vless://...@sunucu:443?security=tls&sni=sunucu" --scope Discord.exe
-cable.exe --egress-test "socks5://127.0.0.1:1080" --target 127.0.0.1:9001
+```json
+{
+  "allApps": false,
+  "processNames": ["Discord.exe", "brave.exe"],
+  "domainSuffixes": ["discord.com"],
+  "pathRegexes": ["C:\\\\Program Files\\\\BraveSoftware\\\\"]
+}
 ```
 
-`--egress-test` tek bir çıkışı TUN, rota ve yönetici hakkı olmadan uçtan uca kanıtlar; CI matrisi
-SOCKS5 (adres, alan adı, kimlik), HTTP CONNECT (düz, kimlikli) ve VLESS (TCP, TLS) ile birlikte
-başarısız olması gereken iki durumu çalıştırır. Şifreler ve UUID'ler loglara ve duruma yazılmaz.
-REALITY ve WebSocket sessizce yorumlanmaz, açıkça reddedilir: yarım uygulama şifreli görünür ve
-şifreli olmaz.
+### Kendi sunucun
 
-Birden çok çıkış bir yedekleme zinciri oluşturur: sırayla denenir, ilk başarılı olan kazanır.
+| URI | Dialer |
+|---|---|
+| `socks5://kullanici:sifre@host:1080` | SOCKS5 (RFC 1928/1929); alan adı hedefi yerelde çözülmez |
+| `http://kullanici:sifre@host:8080` | HTTP CONNECT + isteğe bağlı Basic kimlik |
+| `vless://uuid@host:443?security=tls&sni=host` | VLESS/TCP, isteğe bağlı TLS |
 
 ```bat
-cable.exe --outbound "socks5://127.0.0.1:1080" --outbound "vless://uuid@yedek:443?security=tls"
+cable.exe --run --scope Discord.exe --outbound "vless://UUID@sunucu:443?security=tls&sni=sunucu"
+cable.exe --outbound "socks5://127.0.0.1:1080" --outbound "vless://UUID@yedek:443?security=tls"
 cable.exe --outbound-file outbounds.txt
 ```
 
-Dosya satır başına bir URI alır; isteğe bağlı `ad | uri` ve `#` yorumu desteklenir. Dosyanın
-tamamı base64 ise (abonelik bağlantısının döndürdüğü biçim) önce çözülür.
+Birden çok çıkış yedek zinciridir: sırayla denenir, ilk başarılı olan kazanır. Dosya satır başına
+bir URI alır; isteğe bağlı `ad | uri` ve `#` yorumu desteklenir; dosyanın tamamı base64 ise
+(abonelik bağlantısı) önce çözülür.
 
-## 5. Derleme
+![yedek zinciri](docs/images/chain.png)
+
+Tek çıkışı TUN, rota ve yönetici hakkı olmadan kanıtla:
+
+```bat
+cable.exe --egress-test "socks5://127.0.0.1:1080" --target 127.0.0.1:9001
+```
+
+REALITY ve WebSocket sessizce yorumlanmaz, açık hata verir: yarım uygulama şifreli görünür ve
+şifreli olmaz.
+
+### IPv6
+
+```bat
+cable.exe --run --scope Discord.exe --ipv6 block     :: yakala + reddet, sızıntı yok
+cable.exe --run --scope Discord.exe --ipv6 tunnel    :: v6 TCP/UDP tünelden
+```
+
+`--status` blok modunda `v6Rejected`, tünel modunda `v6Tunneled` gösterir. WARP modunda iç v6
+henüz yok: akış reddedilir, sızdırılmaz.
+
+### Fail-closed
+
+```bat
+cable.exe --run --scope Discord.exe --fail-closed
+```
+
+Kapsam içi programlar fiziksel arayüzde `Cable-Block-*` kurallarıyla bloklanır; tek yol TUN
+kalır. Temiz kapanış kuralları kaldırır, çökme bırakır — istenen davranış budur. Acil temizlik:
+
+```powershell
+Get-NetFirewallRule -DisplayName 'Cable-Block-*' | Remove-NetFirewallRule
+```
+
+### Host modu ve kontrol API'si
+
+```bat
+cable.exe --host --port 9098 --token <jeton> --scope-file scope.json
+curl -s -X POST http://127.0.0.1:9098/v1/command -d "{\"action\":\"connect\",\"mode\":\"auto\"}"
+curl -s http://127.0.0.1:9098/v1/status
+```
+
+`GET /v1/status`, `GET /v1/events`, `POST /v1/command` (`connect`, `disconnect`, `set-mode`,
+`set-scope`, `shutdown`). Yalnız loopback, isteğe bağlı `X-Cable-Token`.
+
+### sing-box uyumluluğu
+
+```bat
+cable.exe run -c config.json      :: TUN inbound + WireGuard endpoint + DoH + kurallar
+cable.exe check -c config.json    :: doğrula, sistem değişmez
+cable.exe version
+```
+
+## 5. Doğrulama
+
+Aşağıdakilerin tamamı Windows 11, x64 ve bir Türk ISP hattında ölçüldü.
+
+| Kontrol | Sonuç |
+|---|---|
+| `--selftest` | **69/69** — RFC 7693/8439/7748 vektörleri, Noise loopback, TLS bölme şekli, DNS tel formatı, TCP durum makinesi, IPv6 TCP/UDP |
+| Egress matrisi (`test\egress.ps1`) | **12/12** — SOCKS5 (adres/alan adı/kimlik), HTTP (düz/kimlik), VLESS (TCP/TLS), zincir yedekleme, dosya içe aktarma, iki negatif durum |
+| IPv6 tüneli (`test\ipv6.ps1`) | **7/7** — yakalama rotaları, paketlerin yığına gelmesi, hızlı ret, v4 bozulmadı |
+| Sızıntı matrisi (`test\leaks.ps1`) | **10/10** — v6 engellendi, DNS zehirleme atlatıldı, artık rota yok |
+| Fail-closed (`test\killswitch.ps1`) | **7/7** — kural `kill -9` sonrası duruyor, uygulama gerçek hatta çıkamıyor |
+| Kabul matrisi (`test\acceptance.ps1`) | **10/10** — Discord 200, kapsam dışı gerçek IP, RAM 45 MB, boşta CPU %0 |
+| Açılış | bağlan'tan canlı tünele **420 ms** |
+
+![selftest](docs/images/selftest.png)
+
+## 6. Derleme ve test
 
 .NET Framework 4.x ile gelen C# derleyicisi yeterlidir:
 
 ```bat
 build.ps1                 :: dist\cable.exe
-build.ps1 -Selftest       :: derle + 51 vektör testi
+build.ps1 -Selftest       :: 69 vektör testi
+build.ps1 -Bench          :: AEAD hızı
 ```
 
-## 6. Çalıştırma
+CI (`.github/workflows/ci.yml`) her push'ta derleme, vektör paketi, AEAD tabanı ve egress
+matrisini çalıştırır.
 
 ```bat
-cable.exe --host --port 9098 --adapter NestOfNET --scope-file scope.json
-cable.exe --run --mode dpi --scope curl.exe
-cable.exe --probe [--json] [--ports 2408,500]
-cable.exe --udp-test stun.l.google.com 19302
-cable.exe --dns-test discord.com
-cable.exe --wgtest <host:port> <peerKeyBase64> [--echo]
-cable.exe --tun-test          :: adaptör + adres + rota + yakalama kanıtı
-cable.exe --dpi-test --full   :: sabitlenmiş hedefle veri düzlemi testi
+powershell -ExecutionPolicy Bypass -File test\egress.ps1     :: yönetici gerekmez
+powershell -ExecutionPolicy Bypass -File test\acceptance.ps1 :: yönetici + canlı hat
 ```
 
-### sing-box uyumlulugu
+## 7. Sınırlar
 
-`cable.exe run -c config.json` bir sing-box config'inden tuneli acar — WarpCord ve NetCord'un
-urettigi alt kume (TUN inbound, WireGuard endpoint, DoH DNS, alan adi/surec/yol kurallari,
-`final`). `cable.exe check -c config.json` dogrular, `cable.exe version` surumu soyler. Eski
-uygulamalarin yalnizca `bin\sing-box.exe` dosyasini bu ikiliyle degistirmesi bu yuzden yetti:
-config ureticileri, gorevleri, durum betikleri ve GUI aynen calisiyor.
-
-### Kontrol API'si
-
-`127.0.0.1:<port>`, isteğe bağlı `X-Cable-Token` başlığı.
-
-| | |
-|---|---|
-| `GET /v1/status` | mod, adaptör, TUN, bağlantılar, paketler, baytlar, hızlar, 60 noktalık geçmiş, gecikme örnekleri, uygulama bazlı trafik, olaylar |
-| `GET /v1/events` | son 50 günlük satırı |
-| `POST /v1/command` | `{"action":"connect\|disconnect\|set-mode\|set-scope\|shutdown","mode":"auto\|warp\|dpi"}` |
-
-## 7. Doğrulama
-
-Aşağıdakilerin tamamı Windows 11 25H2, x64 ve bir Türk ISP hattında ölçüldü.
-
-| Kontrol | Sonuç |
-|---|---|
-| `--selftest` | **51/51** — RFC 7693/8439/7748 vektörleri, Noise loopback, TLS bölme şekli, DNS tel formatı, 12 TCP durum makinesi senaryosu |
-| WireGuard eşleşmesi | initiation bağımsız bir Python uygulamasıyla **bayt bayt aynı**; el sıkışma, keepalive ve veri yankısı bağımsız Python eşine karşı geçti |
-| Kabul matrisi (`test/acceptance.ps1`) | **10/10** — Discord API 200 (120–190 ms), kapsam dışı uygulama gerçek IP'de, DNS zehirleme atlatıldı, UDP/STUN, sağlık, telemetri, RAM 45 MB, boşta CPU %0, temiz kapanış |
-| Gerçek Discord istemcisi | tünelden `[GatewaySocket] [READY]` |
-| Uzun soak | 8 dakikada 117/117 HTTP 200, ort. 95 ms, 134 akış |
-| Eşzamanlılık | 50 paralel ile 200 istek: 200/200, 2.3 s, RAM 55 MB |
-| Açılış | `--connect`'ten canlı tünele **420 ms** |
-| Çökme toparlama | `kill -9` sonrası yeniden bağlanma: bayat rotalar otomatik temizlenir |
-| AEAD hızı | ~124 MB/s |
-
-## 8. Sınırlar ve yol haritası
-
-- **IPv6** yakalanır ve ya reddedilir (`--ipv6 block`, güvenli varsayılan duruş) ya da
-  tünellenir (`--ipv6 tunnel`, doğrudan/parçalayıcı çıkışta TCP ve UDP). İki boşluk kaldı:
-  **WARP modunda iç v6 yok** (akış reddedilir, sızdırılmaz) ve çıkış yolu bu hatta IPv6
-  olmadığı için loopback/sentetik paketlerle kanıtlandı.
-- **WARP modu geliştirme hattında canlı doğrulanamadı**: 12 uç/port (2408/500/1701/4500)
-  kombinasyonunun tamamı sıfır paket döndürdü. WireGuard çekirdeği bağımsız bir eşle doğrulandı;
-  WARP yolu Cloudflare'ın yanıt verdiği bir hat gerektiriyor.
+- **WARP modu geliştirme hattında canlı doğrulanamadı**: 12 uç/port kombinasyonu sıfır paket
+  döndürdü. WireGuard çekirdeği bağımsız bir eşle doğrulandı.
+- **IPv6** bloklanır ya da tünellenir (TCP + UDP), ama **WARP içinde değil**; v6 çıkış yolu bu
+  hatta IPv6 olmadığı için loopback/sentetik paketlerle kanıtlandı.
+- **REALITY, WebSocket ve Hysteria2** yok; sessizce taklit edilmez, reddedilir.
 - Tek eş, gelen bağlantı yok, siteler arası roaming yok.
 - Windows'a özgü: wintun + `IP_UNICAST_IF` tasarımın parçası.
-- Motor, `wintun.dll`'i (imzalı, wintun.net tarafından izin verici lisansla dağıtılan) kendi
-  yanına yerleştirir.
+- `wintun.dll` ikilinin yanına konur (imzalı, izin verici lisans).
+
+## 8. Belgeler
+
+| Belge | İçerik |
+|---|---|
+| [docs/KULLANIM.md](docs/KULLANIM.md) | operatör kılavuzu: kapsam, modlar, çıkışlar, IPv6, fail-closed, API, sorun giderme |
+| [docs/USAGE.md](docs/USAGE.md) | aynı kılavuzun İngilizcesi |
+| [DESIGN.md](DESIGN.md) | iki bacağın neden ayrı olduğu, paket yolu, durum makineleri |
+| [docs/YOL-HARITASI.md](docs/YOL-HARITASI.md) | geliştirme yol haritası |
+| [docs/INTEGRATION.md](docs/INTEGRATION.md) | NestOfNET entegrasyon sözleşmesi |
+| [CHANGELOG.md](CHANGELOG.md) | sürüm geçmişi |
 
 ## 9. Lisans
 
 MIT. WireGuard (Jason A. Donenfeld'in tescilli markası), Cloudflare veya Discord ile bağlantılı
 değildir. Bulunduğun ülkenin yasalarına uygun kullan.
-
-
