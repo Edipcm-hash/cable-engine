@@ -33,7 +33,8 @@ namespace Cable
             }
             if ((string.IsNullOrEmpty(uri) && string.IsNullOrEmpty(file)) || string.IsNullOrEmpty(target))
             {
-                Console.Error.WriteLine("kullanım: cable.exe --egress-test <çıkış-uri> --target <host:port> [--count N] [--fallback uri]");
+                Console.Error.WriteLine(CliText.T("kullanım: cable.exe --egress-test <çıkış-uri> --target <host:port> [--count N] [--fallback uri]",
+                    "usage: cable.exe --egress-test <outbound-uri> --target <host:port> [--count N] [--fallback uri]"));
                 return 2;
             }
 
@@ -41,7 +42,7 @@ namespace Cable
             string error = "";
             if (string.IsNullOrEmpty(file) && !OutboundSpec.TryParse(uri, out spec, out error))
             {
-                Console.Error.WriteLine("çıkış geçersiz: " + error);
+                Console.Error.WriteLine(CliText.T("çıkış geçersiz: ", "invalid outbound: ") + error);
                 return 2;
             }
 
@@ -49,14 +50,14 @@ namespace Cable
             int port;
             if (!SplitTarget(target, out host, out port))
             {
-                Console.Error.WriteLine("hedef geçersiz: " + target);
+                Console.Error.WriteLine(CliText.T("hedef geçersiz: ", "invalid target: ") + target);
                 return 2;
             }
 
             IPAddress remote = Resolve(host);
             if (remote == null)
             {
-                Console.Error.WriteLine("hedef çözülemedi: " + host);
+                Console.Error.WriteLine(CliText.T("hedef çözülemedi: ", "cannot resolve target: ") + host);
                 return 2;
             }
 
@@ -68,7 +69,7 @@ namespace Cable
                 string fileError;
                 if (!OutboundSpec.ParseFile(file, out specs, out fileError))
                 {
-                    Console.Error.WriteLine("çıkış dosyası geçersiz: " + fileError);
+                    Console.Error.WriteLine(CliText.T("çıkış dosyası geçersiz: ", "invalid outbound file: ") + fileError);
                     return 2;
                 }
                 var chain = new OutboundChain();
@@ -87,7 +88,7 @@ namespace Cable
                     string fallbackError;
                     if (!OutboundSpec.TryParse(fallback, out extra, out fallbackError))
                     {
-                        Console.Error.WriteLine("yedek çıkış geçersiz: " + fallbackError);
+                        Console.Error.WriteLine(CliText.T("yedek çıkış geçersiz: ", "invalid fallback: ") + fallbackError);
                         return 2;
                     }
                     chain.Add(OutboundSpec.CreateDialer(extra, null, timeoutMs, null), extra.Display);
@@ -100,9 +101,9 @@ namespace Cable
                 dialer = OutboundSpec.CreateDialer(spec, null, timeoutMs, null);
                 display = spec.Display;
             }
-            Console.WriteLine("çıkış : " + display);
-            Console.WriteLine("hedef : " + remote + ":" + port);
-            Console.WriteLine("tekrar: " + count);
+            Console.WriteLine(CliText.T("çıkış : ", "outbound: ") + display);
+            Console.WriteLine(CliText.T("hedef : ", "target  : ") + remote + ":" + port);
+            Console.WriteLine(CliText.T("tekrar: ", "rounds  : ") + count);
 
             int passed = 0;
             for (int i = 0; i < count; i++)
@@ -110,10 +111,10 @@ namespace Cable
                 string detail;
                 int ms;
                 if (Round(dialer, remote, port, host, timeoutMs, out ms, out detail)) passed++;
-                else Console.WriteLine("  " + (i + 1) + "/" + count + " HATA " + detail);
+                else Console.WriteLine("  " + (i + 1) + "/" + count + CliText.T(" HATA ", " FAIL ") + detail);
             }
 
-            Console.WriteLine("sonuç : " + passed + "/" + count);
+            Console.WriteLine(CliText.T("sonuç : ", "result  : ") + passed + "/" + count);
             return passed == count ? 0 : 1;
         }
 
@@ -137,12 +138,12 @@ namespace Cable
 
             if (!connected.WaitOne(timeoutMs + 2000))
             {
-                error = "bağlantı zaman aşımı";
+                error = CliText.T("bağlantı zaman aşımı", "connect timeout");
                 return false;
             }
             if (egress == null)
             {
-                error = dialError ?? "bağlantı kurulamadı";
+                error = dialError ?? CliText.T("bağlantı kurulamadı", "cannot connect");
                 return false;
             }
 
@@ -166,13 +167,13 @@ namespace Cable
             watch.Stop();
             elapsedMs = (int)watch.ElapsedMilliseconds;
 
-            if (!ok) { error = bindError.Length > 0 ? bindError : "yanıt gelmedi"; return false; }
-            if (have != payload.Length) { error = "eksik yanıt (" + have + "/" + payload.Length + ")"; return false; }
+            if (!ok) { error = bindError.Length > 0 ? bindError : CliText.T("yanıt gelmedi", "no response"); return false; }
+            if (have != payload.Length) { error = CliText.T("eksik yanıt (", "short response (") + have + "/" + payload.Length + ")"; return false; }
             for (int i = 0; i < payload.Length; i++)
             {
-                if (payload[i] != echoed[i]) { error = "yankı bozuk"; return false; }
+                if (payload[i] != echoed[i]) { error = CliText.T("yankı bozuk", "echo mismatch"); return false; }
             }
-            Console.WriteLine("  " + elapsedMs + " ms · " + payload.Length + " bayt yankı");
+            Console.WriteLine("  " + elapsedMs + " ms · " + payload.Length + CliText.T(" bayt yankı", " bytes echoed"));
             return true;
         }
 

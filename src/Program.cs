@@ -17,6 +17,7 @@ namespace Cable
         public static int Main(string[] args)
         {
             Console.OutputEncoding = System.Text.Encoding.UTF8;
+            CliText.English = CliText.WantsEnglish(args);
             if (args.Length == 0 || args[0] == "--help" || args[0] == "-h")
             {
                 PrintHelp();
@@ -81,6 +82,41 @@ namespace Cable
 
         private static void PrintHelp()
         {
+            if (CliText.English)
+            {
+                Console.WriteLine(AppInfo.Product + " " + AppInfo.Version + " — our own tunnel engine");
+                Console.WriteLine();
+                Console.WriteLine("TUNNEL");
+                Console.WriteLine("  cable.exe --run [--mode auto|warp|dpi] [--scope Discord.exe,curl.exe]");
+                Console.WriteLine("                   [--outbound <uri>]... [--outbound-file <file>]");
+                Console.WriteLine("                   [--ipv6 off|block|tunnel] [--fail-closed]");
+                Console.WriteLine("  cable.exe --host --port 9098 [--token <secret>] [--scope-file scope.json]");
+                Console.WriteLine("                   [--adapter Cable] [--outbound <uri>] [--fail-closed]");
+                Console.WriteLine("  cable.exe run   -c config.json      sing-box compatibility");
+                Console.WriteLine("  cable.exe check -c config.json      validate only, no system changes");
+                Console.WriteLine();
+                Console.WriteLine("OUTBOUNDS");
+                Console.WriteLine("  socks5://user:pass@host:1080   http://user:pass@host:8080");
+                Console.WriteLine("  vless://uuid@host:443?security=tls&sni=host&insecure=0");
+                Console.WriteLine("  direct://   dpi://   warp://           several --outbound = failover chain");
+                Console.WriteLine();
+                Console.WriteLine("TEST / DIAGNOSTICS");
+                Console.WriteLine("  cable.exe --selftest                 crypto, TCP and IPv6 vectors");
+                Console.WriteLine("  cable.exe --bench [--seconds N]      AEAD/handshake measurement");
+                Console.WriteLine("  cable.exe --egress-test <uri> --target host:port [--fallback uri]");
+                Console.WriteLine("  cable.exe --probe [--json]           probe WARP endpoints without processes");
+                Console.WriteLine("  cable.exe --dns-test <name> [--repeat N] [--parallel N] [--cold]");
+                Console.WriteLine("  cable.exe --udp-test <host> <port>   UDP path (STUN style)");
+                Console.WriteLine("  cable.exe --tun-test                 adapter, address, route and capture");
+                Console.WriteLine("  cable.exe --dpi-test --full          data plane against a pinned target");
+                Console.WriteLine("  cable.exe --wgtest <host:port> <peerKey> [--echo]");
+                Console.WriteLine("  cable.exe --status [--port 9098]     status of a running host");
+                Console.WriteLine("  cable.exe --version                  version and build commit");
+                Console.WriteLine();
+                Console.WriteLine("Exit codes: 0 ok · 1 test failed · 2 usage · 7 runtime error");
+                return;
+            }
+
             Console.WriteLine(AppInfo.Product + " " + AppInfo.Version + " — kendi tünel motorumuz");
             Console.WriteLine();
             Console.WriteLine("TÜNEL");

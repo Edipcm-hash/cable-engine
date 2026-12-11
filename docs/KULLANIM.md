@@ -23,6 +23,9 @@ build.ps1 -Selftest       :: derle + 76 vektör testi
 
 Ürün `dist\cable.exe` + `wintun.dll` ikilisinden oluşur; başka bağımlılığı yoktur.
 
+CLI varsayılan olarak Türkçe konuşur. Her komuta `--lang en` (ya da `CABLE_LANG=en`) ekleyerek
+operatör çıktısını İngilizceye alabilirsin; vektör paketi kontrol adlarını yine Türkçe yazar.
+
 ---
 
 ## 2. İlk çalıştırma: süreç bazlı bölünmüş tünel

@@ -15,7 +15,7 @@ Cable Engine --run --mode dpi --scope curl.exe
   Discord client (real, D:\Discord)         -> [GatewaySocket] [CONNECTED]
 ```
 
-![Architecture](docs/images/architecture.svg)
+![Architecture](docs/images/architecture-en.svg)
 
 ---
 
@@ -70,9 +70,11 @@ curl.exe https://discord.com/api/v9/gateway     :: 200 through the tunnel
 curl.exe https://api.ipify.org                  :: your real IP (not scoped)
 ```
 
-![cable.exe --help](docs/images/help.png)
+![cable.exe --help --lang en](docs/images/help-en.png)
 
-`cable.exe --help` prints every command. The full guide is [docs/USAGE.md](docs/USAGE.md).
+`cable.exe --help` prints every command. The CLI speaks Turkish by default; `--lang en` (or the
+`CABLE_LANG=en` environment variable) switches the operator-facing output to English. The full
+guide is [docs/USAGE.md](docs/USAGE.md).
 
 ## 4. Using it
 
@@ -116,7 +118,7 @@ Multiple outbounds are a failover chain: tried in order, first success wins. The
 URI per line, an optional `name | uri`, and `#` comments; a whole-file base64 blob (a
 subscription link) is decoded first.
 
-![failover chain](docs/images/chain.png)
+![failover chain](docs/images/chain-en.png)
 
 Prove one outbound without TUN, routes or admin rights:
 
@@ -185,6 +187,8 @@ Everything below was measured on Windows 11, x64, on a Turkish ISP line.
 | Startup | **420 ms** from connect to a live tunnel |
 
 ![selftest](docs/images/selftest.png)
+
+*The vector suite prints its check names in Turkish; the pass counts and timings are language-neutral.*
 
 ## 6. Build and test
 

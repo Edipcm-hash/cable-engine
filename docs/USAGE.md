@@ -24,6 +24,9 @@ build.ps1 -Selftest       :: build + 76 vector checks
 
 The binary is self-contained: `dist\cable.exe` plus `wintun.dll` is the whole product.
 
+The CLI speaks Turkish by default. Add `--lang en` (or set `CABLE_LANG=en`) to any command for
+English operator output; the vector suite prints its check names in Turkish either way.
+
 ---
 
 ## 2. First run: split tunnel by process
@@ -257,6 +260,10 @@ than a failed start.
 | `--status [--port N]` | the running host's JSON |
 
 Exit codes: `0` ok, `1` test failed, `2` usage, `7` runtime error.
+
+`--lang en` switches the help and the `--egress-test` output to English; logs and the vector
+suite keep their Turkish labels because a consistently Turkish log is easier to support than a
+half-translated one.
 
 ---
 

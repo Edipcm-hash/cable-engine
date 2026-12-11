@@ -71,7 +71,9 @@ curl.exe https://api.ipify.org                  :: gerçek IP (kapsam dışı)
 
 ![cable.exe --help](docs/images/help.png)
 
-`cable.exe --help` bütün komutları yazar. Ayrıntılı kılavuz: [docs/KULLANIM.md](docs/KULLANIM.md).
+`cable.exe --help` bütün komutları yazar. CLI varsayılan olarak Türkçe konuşur; `--lang en`
+(veya `CABLE_LANG=en`) operatör çıktısını İngilizceye çevirir. Ayrıntılı kılavuz:
+[docs/KULLANIM.md](docs/KULLANIM.md).
 
 ## 4. Nasıl kullanılır
 
