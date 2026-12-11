@@ -212,25 +212,31 @@ namespace Cable.Net
     internal sealed class WarpDialer : IDialer
     {
         private readonly IPAddress _warpAddress;
+        private readonly IPAddress _warpAddressV6;
         private readonly int _timeoutMs;
 
-        public WarpDialer(IPAddress warpAddress, int timeoutMs) { _warpAddress = warpAddress; _timeoutMs = timeoutMs; }
+        public WarpDialer(IPAddress warpAddress, IPAddress warpAddressV6, int timeoutMs)
+        {
+            _warpAddress = warpAddress;
+            _warpAddressV6 = warpAddressV6;
+            _timeoutMs = timeoutMs;
+        }
 
         public string Name { get { return "warp"; } }
 
         public void Connect(IPAddress remote, int port, string host, DialCallback done)
         {
-            if (remote.AddressFamily == AddressFamily.InterNetworkV6)
+            bool v6 = remote.AddressFamily == AddressFamily.InterNetworkV6;
+            if (v6 && _warpAddressV6 == null)
             {
-                // WARP's inner v6 needs its own address and allowed-ips handling; until then the
-                // tunnel must say so instead of silently leaking the v6 flow to the real line.
-                done(null, "warp modunda IPv6 henüz desteklenmiyor");
+                // No v6 address was assigned by WARP: refuse instead of leaking the flow.
+                done(null, "WARP hesabında IPv6 adresi yok");
                 return;
             }
-            var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+            var socket = new Socket(remote.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
             try
             {
-                socket.Bind(new IPEndPoint(_warpAddress, 0));
+                socket.Bind(new IPEndPoint(v6 ? _warpAddressV6 : _warpAddress, 0));
                 IAsyncResult result = socket.BeginConnect(new IPEndPoint(remote, port), null, null);
                 if (!result.AsyncWaitHandle.WaitOne(_timeoutMs))
                 {

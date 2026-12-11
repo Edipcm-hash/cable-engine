@@ -68,7 +68,8 @@ namespace Cable.Net
         /// IPv6 capture for block mode: an address on the tunnel and two on-link halves of the
         /// address space, so every v6 packet from a scoped app reaches us instead of the line.
         /// </summary>
-        public static bool ConfigureV6(int tunnelIndex, string address, int prefixLength, int mtu, out string error)
+        public static bool ConfigureV6(int tunnelIndex, string address, int prefixLength, int mtu,
+            string warpV6Address, out string error)
         {
             error = "";
             if (tunnelIndex <= 0) { error = "tünel indeksi yok"; return false; }
@@ -82,6 +83,14 @@ namespace Cable.Net
             var watch = Stopwatch.StartNew();
             while (watch.ElapsedMilliseconds < 3000 && !NetworkConfig.IsAddressLocal6(address))
                 System.Threading.Thread.Sleep(20);
+
+            if (!string.IsNullOrEmpty(warpV6Address) && !NetworkConfig.IsAddressLocal6(warpV6Address))
+            {
+                Run("interface ipv6 add address " + tunnelIndex + " " + warpV6Address);
+                var warpWatch = Stopwatch.StartNew();
+                while (warpWatch.ElapsedMilliseconds < 2000 && !NetworkConfig.IsAddressLocal6(warpV6Address))
+                    System.Threading.Thread.Sleep(20);
+            }
 
             Run("interface ipv6 add route prefix=::/1 interface=" + tunnelIndex + " metric=1 store=active");
             Run("interface ipv6 add route prefix=8000::/1 interface=" + tunnelIndex + " metric=1 store=active");

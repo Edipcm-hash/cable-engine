@@ -31,6 +31,7 @@ namespace Cable
             WireVectors(verbose);
             Ipv6Vectors(verbose);
             Ipv6UdpLoopback(verbose);
+            WarpV6Vectors(verbose);
             new Cable.Tcp.TcpSelfTest().Run(delegate(string name, bool ok, string detail) { Check(name, ok, detail); });
             AeadBench(verbose);
 
@@ -124,6 +125,63 @@ namespace Cable
         /// The v6 datagram path without a v6 line: a real UdpRelay against a real server on
         /// ::1, with the reply captured where the TUN injection would happen.
         /// </summary>
+        /// <summary>
+        /// WARP's inner v6, without a WARP endpoint: the relay must rewrite the source to the
+        /// WARP v6 address, carry the datagram to WireGuard, and map the reply back.
+        /// </summary>
+        private static void WarpV6Vectors(bool verbose)
+        {
+            var appV6 = System.Net.IPAddress.Parse("fd00:cab1:e::1");
+            var warpV6 = System.Net.IPAddress.Parse("fd00::2");
+            var remoteV6 = System.Net.IPAddress.Parse("2001:db8::53");
+            var upstream = new List<byte[]>();
+            var injected = new List<byte[]>();
+            var gate = new object();
+            var relay = new Cable.Net.UdpRelay(appV6, null, warpV6, null,
+                delegate(byte[] packet) { lock (gate) injected.Add(packet); },
+                delegate(byte[] packet, int length) { lock (gate) upstream.Add(packet); }, null);
+
+            try
+            {
+                byte[] payload = Encoding.ASCII.GetBytes("dns-v6");
+                byte[] query = Cable.Net.Ipv6.BuildUdp(appV6, 5000, remoteV6, 5300, payload);
+                Cable.Net.IpPacket ip;
+                Cable.Net.Ipv6.TryParse(query, query.Length, out ip);
+                relay.HandleFromTun(query, query.Length, ip);
+
+                byte[] outbound = null;
+                lock (gate) { if (upstream.Count > 0) outbound = upstream[0]; }
+                Cable.Net.IpPacket outIp = null;
+                bool parsed = outbound != null && Cable.Net.Ipv6.TryParse(outbound, outbound.Length, out outIp);
+                Check("warp6: paket WG'ye gitti", parsed && outIp.Destination.Equals(remoteV6), null);
+                Check("warp6: kaynak WARP v6", parsed && outIp.Source.Equals(warpV6), null);
+                Check("warp6: port eşlemesi", parsed && outIp.DestinationPort == 5300 && outIp.SourcePort >= 40000, null);
+                if (parsed)
+                {
+                    Check("warp6: yük korunuyor",
+                        Encoding.ASCII.GetString(outbound, 48, payload.Length) == "dns-v6", null);
+                    Check("warp6: UDP checksum", V6ChecksumValid(outbound, 17), null);
+
+                    byte[] reply = Cable.Net.Ipv6.BuildUdp(remoteV6, 5300, warpV6, outIp.SourcePort, payload);
+                    Cable.Net.IpPacket replyIp;
+                    Cable.Net.Ipv6.TryParse(reply, reply.Length, out replyIp);
+                    relay.HandleFromWireGuard(reply, reply.Length, replyIp);
+
+                    byte[] toApp = null;
+                    lock (gate) { if (injected.Count > 0) toApp = injected[0]; }
+                    Cable.Net.IpPacket appIp = null;
+                    bool appParsed = toApp != null && Cable.Net.Ipv6.TryParse(toApp, toApp.Length, out appIp);
+                    Check("warp6: yanıt uygulamaya döndü",
+                        appParsed && appIp.Destination.Equals(appV6) && appIp.DestinationPort == 5000, null);
+                    Check("warp6: yanıt checksum", toApp != null && V6ChecksumValid(toApp, 17), null);
+                }
+            }
+            finally
+            {
+                relay.Dispose();
+            }
+        }
+
         private static void Ipv6UdpLoopback(bool verbose)
         {
             System.Net.Sockets.UdpClient server = null;
@@ -150,7 +208,7 @@ namespace Cable
 
                 var injects = new List<byte[]>();
                 var gate = new object();
-                relay = new Cable.Net.UdpRelay(System.Net.IPAddress.Parse("fd00:cab1:e::1"), null, null,
+                relay = new Cable.Net.UdpRelay(System.Net.IPAddress.Parse("fd00:cab1:e::1"), null, null, null,
                     delegate(byte[] captured) { lock (gate) injects.Add(captured); }, null, null);
 
                 byte[] payload = Encoding.ASCII.GetBytes("v6-dgram");

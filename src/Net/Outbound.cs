@@ -225,6 +225,12 @@ namespace Cable.Net
 
         public static IDialer CreateDialer(OutboundSpec spec, PhysicalInterface physical, int timeoutMs, IPAddress warpAddress)
         {
+            return CreateDialer(spec, physical, timeoutMs, warpAddress, null);
+        }
+
+        public static IDialer CreateDialer(OutboundSpec spec, PhysicalInterface physical, int timeoutMs,
+            IPAddress warpAddress, IPAddress warpAddressV6)
+        {
             if (spec == null) return null;
             switch (spec.Kind)
             {
@@ -232,7 +238,7 @@ namespace Cable.Net
                 case OutboundKind.Dpi: return new FragDirectDialer(physical, timeoutMs);
                 case OutboundKind.Warp:
                     if (warpAddress == null) throw new InvalidOperationException("warp çıkışı için WARP adresi gerekli");
-                    return new WarpDialer(warpAddress, timeoutMs);
+                    return new WarpDialer(warpAddress, warpAddressV6, timeoutMs);
                 case OutboundKind.Socks5: return new Socks5Dialer(spec, physical, timeoutMs);
                 case OutboundKind.Http: return new HttpConnectDialer(spec, physical, timeoutMs);
                 case OutboundKind.Vless: return new VlessDialer(spec, physical, timeoutMs);

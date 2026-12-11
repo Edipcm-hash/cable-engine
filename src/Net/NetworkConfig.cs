@@ -107,7 +107,8 @@ namespace Cable.Net
         /// Fallback for IPv6 capture when the netsh fast path fails: address, MTU and the two
         /// on-link halves. The route check is what proves the block is real, not just configured.
         /// </summary>
-        public static bool ConfigureV6(string adapter, string address, int prefixLength, int mtu, out string error)
+        public static bool ConfigureV6(string adapter, string address, int prefixLength, int mtu,
+            string warpV6Address, out string error)
         {
             error = "";
             var script = new StringBuilder();
@@ -116,6 +117,9 @@ namespace Cable.Net
             script.Append("Set-NetIPInterface -InterfaceAlias $n -AddressFamily IPv6 -DadTransmits 0;");
             script.Append("New-NetIPAddress -InterfaceAlias $n -IPAddress '").Append(address)
                   .Append("' -PrefixLength ").Append(prefixLength.ToString(CultureInfo.InvariantCulture)).Append(" | Out-Null;");
+            if (!string.IsNullOrEmpty(warpV6Address))
+                script.Append("New-NetIPAddress -InterfaceAlias $n -IPAddress '").Append(warpV6Address)
+                      .Append("' -PrefixLength 128 | Out-Null;");
             script.Append("Set-NetIPInterface -InterfaceAlias $n -AddressFamily IPv6 -NlMtu ")
                   .Append(mtu.ToString(CultureInfo.InvariantCulture)).Append(";");
             script.Append("Remove-NetRoute -DestinationPrefix '::/1' -InterfaceAlias $n -Confirm:$false | Out-Null;");

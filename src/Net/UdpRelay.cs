@@ -32,6 +32,7 @@ namespace Cable.Net
         private readonly object _gate = new object();
         private readonly IPAddress _tunnelAddress;
         private readonly IPAddress _warpAddress;
+        private readonly IPAddress _warpAddressV6;
         private readonly PhysicalInterface _physical;
         private readonly Action<byte[]> _inject;
         private readonly Action<byte[], int> _toWarp;
@@ -46,11 +47,12 @@ namespace Cable.Net
         public long PacketsUp;
         public long PacketsDown;
 
-        public UdpRelay(IPAddress tunnelAddress, IPAddress warpAddress, PhysicalInterface physical,
+        public UdpRelay(IPAddress tunnelAddress, IPAddress warpAddress, IPAddress warpAddressV6, PhysicalInterface physical,
             Action<byte[]> inject, Action<byte[], int> toWarp, DnsResolver dns)
         {
             _tunnelAddress = tunnelAddress;
             _warpAddress = warpAddress;
+            _warpAddressV6 = warpAddressV6;
             _physical = physical;
             _inject = inject;
             _toWarp = toWarp;
@@ -73,7 +75,7 @@ namespace Cable.Net
                 return;
             }
 
-            if (_warpAddress != null)
+            if (_warpAddress != null || _warpAddressV6 != null)
             {
                 ForwardToWarp(packet, payloadOffset, payloadLength, ip);
                 return;
@@ -108,7 +110,8 @@ namespace Cable.Net
 
         private void ForwardToWarp(byte[] packet, int payloadOffset, int payloadLength, IpPacket ip)
         {
-            if (ip.Destination.AddressFamily == AddressFamily.InterNetworkV6) return;   // no v6 over WG yet
+            bool v6Flow = ip.Destination.AddressFamily == AddressFamily.InterNetworkV6;
+            if (v6Flow && _warpAddressV6 == null) return;   // WARP assigned no v6 address
             string key = ip.SourcePort + "|" + ip.Destination + "|" + ip.DestinationPort;
             Flow flow;
             lock (_gate) { _flows.TryGetValue(key, out flow); }
@@ -133,7 +136,8 @@ namespace Cable.Net
             flow.LastUsed = DateTime.UtcNow;
             byte[] payload = new byte[payloadLength];
             Buffer.BlockCopy(packet, payloadOffset, payload, 0, payloadLength);
-            byte[] outgoing = Ipv4.BuildUdp(_warpAddress, flow.WarpPort, flow.Remote, flow.RemotePort, payload);
+            IPAddress source = v6Flow ? _warpAddressV6 : _warpAddress;
+            byte[] outgoing = BuildUdp(source, flow.WarpPort, flow.Remote, flow.RemotePort, payload);
             if (_toWarp != null)
             {
                 _toWarp(outgoing, outgoing.Length);
@@ -235,7 +239,9 @@ namespace Cable.Net
         public void HandleFromWireGuard(byte[] packet, int length, IpPacket ip)
         {
             if (ip.Protocol != Ipv4.ProtocolUdp) return;
-            if (_warpAddress == null || !ip.Destination.Equals(_warpAddress)) return;
+            bool v6Reply = ip.Destination.AddressFamily == AddressFamily.InterNetworkV6;
+            if (v6Reply ? (_warpAddressV6 == null || !ip.Destination.Equals(_warpAddressV6))
+                        : (_warpAddress == null || !ip.Destination.Equals(_warpAddress))) return;
             if (ip.PayloadLength < 8) return;
 
             Flow flow;

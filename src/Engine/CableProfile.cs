@@ -28,6 +28,8 @@ namespace Cable.Engine
         public int FragPort = 0;   // 0 = in-process TLS recorder; >0 = external proxy (tests only)
 
         public IPAddress WarpAddress;
+        /// <summary>WARP-assigned IPv6 address (inner v6 egress); null when the account has none.</summary>
+        public IPAddress WarpAddressV6;
         public Wg.WireGuardConfig WireGuard;
 
         public bool AllApps;

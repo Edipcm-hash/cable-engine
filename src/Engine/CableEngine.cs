@@ -96,6 +96,7 @@ namespace Cable.Engine
             // Fast path: netsh addressed by interface index (~300 ms). If the freshly created
             // adapter is not addressable yet, fall back to one PowerShell call (~1 s).
             string warpText = _profile.Mode == "warp" && _profile.WarpAddress != null ? _profile.WarpAddress.ToString() : "";
+            string warpV6Text = _profile.Mode == "warp" && _profile.WarpAddressV6 != null ? _profile.WarpAddressV6.ToString() : "";
             string[] dnsServers = new string[] { "1.1.1.1", "8.8.8.8" };
             string fastError;
             int tunnelIndex = Interfaces.IndexFromLuid(_tun.Luid);
@@ -119,12 +120,12 @@ namespace Cable.Engine
             if (_profile.IpV6 == "block" || _profile.IpV6 == "tunnel")
             {
                 string v6Error;
-                bool v6 = FastConfig.ConfigureV6(tunnelIndex, _profile.V6CaptureAddress, _profile.V6Prefix, _profile.Mtu, out v6Error);
+                bool v6 = FastConfig.ConfigureV6(tunnelIndex, _profile.V6CaptureAddress, _profile.V6Prefix, _profile.Mtu, warpV6Text, out v6Error);
                 if (!v6)
                 {
                     Log("IPv6 yapılandırması hızlı yoldan olmadı (" + v6Error + "), PowerShell'e dönülüyor");
                     if (!NetworkConfig.ConfigureV6(_profile.AdapterName, _profile.V6CaptureAddress, _profile.V6Prefix,
-                            _profile.Mtu, out v6Error))
+                            _profile.Mtu, warpV6Text, out v6Error))
                         Log("uyarı: IPv6 bloğu etkin değil, v6 trafiği sızabilir: " + v6Error);
                 }
             }
@@ -145,7 +146,7 @@ namespace Cable.Engine
             _frag = _profile.FragPort > 0
                 ? (IDialer)new FragDialer(_profile.FragPort, _profile.DialTimeoutMs)
                 : new FragDirectDialer(_physical, _profile.DialTimeoutMs);
-            _warp = _profile.Mode == "warp" ? new WarpDialer(_profile.WarpAddress, _profile.DialTimeoutMs) : null;
+            _warp = _profile.Mode == "warp" ? new WarpDialer(_profile.WarpAddress, _profile.WarpAddressV6, _profile.DialTimeoutMs) : null;
 
             // A profile outbound (SOCKS5, HTTP CONNECT, VLESS, warp, direct) replaces the mode's
             // default for scoped traffic. Several of them form a failover chain.
@@ -154,7 +155,7 @@ namespace Cable.Engine
                 List<OutboundSpec> specs = _profile.Outbounds;
                 if (specs.Count == 1)
                 {
-                    _primary = OutboundSpec.CreateDialer(specs[0], _physical, _profile.DialTimeoutMs, _profile.WarpAddress);
+                    _primary = OutboundSpec.CreateDialer(specs[0], _physical, _profile.DialTimeoutMs, _profile.WarpAddress, _profile.WarpAddressV6);
                     _status.Outbound = specs[0].Display;
                 }
                 else
@@ -164,7 +165,7 @@ namespace Cable.Engine
                     {
                         if (spec.Kind == OutboundKind.Warp && _profile.Mode != "warp")
                             throw new InvalidOperationException("warp çıkışı için --mode warp gerekli");
-                        chain.Add(OutboundSpec.CreateDialer(spec, _physical, _profile.DialTimeoutMs, _profile.WarpAddress), spec.Display);
+                        chain.Add(OutboundSpec.CreateDialer(spec, _physical, _profile.DialTimeoutMs, _profile.WarpAddress, _profile.WarpAddressV6), spec.Display);
                     }
                     _primary = chain;
                     _status.Outbound = chain.Display;
@@ -185,7 +186,7 @@ namespace Cable.Engine
 
             // DNS goes through the tunnel as DoH: the ISP answers on UDP/53 are poisoned.
             _dns = new Dns.DnsResolver(_profile.DomainSuffixes);
-            _udp = new UdpRelay(_profile.TunnelAddress, _profile.WarpAddress, _physical,
+            _udp = new UdpRelay(_profile.TunnelAddress, _profile.WarpAddress, _profile.WarpAddressV6, _physical,
                 delegate(byte[] packet) { TunDevice tun = _tun; if (tun != null) tun.Send(packet, packet.Length); },
                 delegate(byte[] packet, int length) { WireGuardTunnel wg = _wireGuard; if (wg != null) wg.Send(packet, length); },
                 _dns);
@@ -275,8 +276,20 @@ namespace Cable.Engine
         {
             if (packet != null && length > 0 && (packet[0] >> 4) == 6)
             {
-                // IPv6 is not tunnelled yet. In block mode we capture it and answer with a
-                // refusal, so a scoped app cannot silently leave on the real line.
+                // Our own v6 egress sockets are bound to the WARP address that lives on the
+                // adapter; those packets come back here and must be wrapped into WireGuard.
+                IpPacket ownV6;
+                if (_profile.Mode == "warp" && _profile.WarpAddressV6 != null &&
+                    Ipv6.TryParse(packet, length, out ownV6) && ownV6.Source.Equals(_profile.WarpAddressV6))
+                {
+                    WireGuardTunnel ownTunnel = _wireGuard;
+                    if (ownTunnel != null && ownTunnel.Send(packet, length))
+                        Interlocked.Increment(ref _wgPackets);
+                    return;
+                }
+
+                // In block mode we capture v6 and answer with a refusal, so a scoped app
+                // cannot silently leave on the real line.
                 if (_profile.IpV6 == "block")
                 {
                     Interlocked.Increment(ref _v6Rejected);
@@ -335,7 +348,9 @@ namespace Cable.Engine
             TunDevice tun = _tun;
             if (tun == null) return;
             IpPacket ip;
-            if (Ipv4.TryParse(packet, packet.Length, out ip) && ip.Protocol == Ipv4.ProtocolUdp)
+            bool parsed = Ipv4.TryParse(packet, packet.Length, out ip);
+            if (!parsed && _profile.WarpAddressV6 != null) parsed = Ipv6.TryParse(packet, packet.Length, out ip);
+            if (parsed && ip.Protocol == Ipv4.ProtocolUdp)
             {
                 UdpRelay udp = _udp;
                 if (udp != null) udp.HandleFromWireGuard(packet, packet.Length, ip);

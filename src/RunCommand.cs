@@ -103,6 +103,9 @@ namespace Cable
                     return 9;
                 }
                 profile.WarpAddress = IPAddress.Parse(account.AddressV4);
+                IPAddress warpV6;
+                if (!string.IsNullOrEmpty(account.AddressV6) &&
+                    IPAddress.TryParse(account.AddressV6.Split('/')[0], out warpV6)) profile.WarpAddressV6 = warpV6;
                 var config = new WireGuardConfig();
                 config.LocalPrivateKey = account.PrivateKey;
                 config.PeerPublicKey = account.PeerPublicKey;
