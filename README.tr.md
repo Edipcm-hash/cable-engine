@@ -6,7 +6,7 @@ Türkçe | **[English](README.md)**
 NetCord'un birleşik halefi) içindeki sing-box'ın yerini alır; ama hiçbir uygulamaya bağımlı
 olmayan, kendi başına çalışan bir projedir.
 
-Sürüm **2.0.0-dev** · MIT · Windows 10 1809+ / 11 (x64) · .NET Framework 4.8 · SDK yok, NuGet yok,
+Sürüm **2.0.0** · MIT · Windows 10 1809+ / 11 (x64) · .NET Framework 4.8 · SDK yok, NuGet yok,
 Python yok, kurulumda indirme yok.
 
 ```
@@ -136,6 +136,16 @@ SOCKS5 (adres, alan adı, kimlik), HTTP CONNECT (düz, kimlikli) ve VLESS (TCP, 
 başarısız olması gereken iki durumu çalıştırır. Şifreler ve UUID'ler loglara ve duruma yazılmaz.
 REALITY ve WebSocket sessizce yorumlanmaz, açıkça reddedilir: yarım uygulama şifreli görünür ve
 şifreli olmaz.
+
+Birden çok çıkış bir yedekleme zinciri oluşturur: sırayla denenir, ilk başarılı olan kazanır.
+
+```bat
+cable.exe --outbound "socks5://127.0.0.1:1080" --outbound "vless://uuid@yedek:443?security=tls"
+cable.exe --outbound-file outbounds.txt
+```
+
+Dosya satır başına bir URI alır; isteğe bağlı `ad | uri` ve `#` yorumu desteklenir. Dosyanın
+tamamı base64 ise (abonelik bağlantısının döndürdüğü biçim) önce çözülür.
 
 ## 5. Derleme
 

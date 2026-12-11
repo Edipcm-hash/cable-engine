@@ -63,8 +63,9 @@ if (-not $ready) {
     exit 8
 }
 
-function Test-Egress([string]$name, [string]$uri, [string]$target, [bool]$expectOk) {
-    $output = & $exe --egress-test $uri --target $target --count 2 --timeout 6000 2>&1 | Out-String
+function Test-Egress([string]$name, [string]$uri, [string]$target, [bool]$expectOk, [string[]]$extra = @()) {
+    $arguments = @('--egress-test', $uri, '--target', $target, '--count', '2', '--timeout', '6000') + $extra
+    $output = & $exe @arguments 2>&1 | Out-String
     $ok = $LASTEXITCODE -eq 0
     $passed = ($ok -eq $expectOk)
     $matches = [regex]::Matches($output, '(\d+)/(\d+)')
@@ -83,6 +84,12 @@ try {
     Test-Egress 'vless tls'                "vless://$uuid@127.0.0.1:${VlessPort}?encryption=none&security=tls&sni=vless.test&insecure=1&type=tcp" "localhost:$EchoPort" $true
     Test-Egress 'vless yanlis uuid (ret)'  "vless://21111111-2222-3333-4444-555555555555@127.0.0.1:${VlessPlainPort}?security=none" "localhost:$EchoPort" $false
     Test-Egress 'http yanlis sifre (ret)'  "http://cable:yanlis@127.0.0.1:$HttpAuthPort"    "127.0.0.1:$EchoPort" $false
+    Test-Egress 'zincir: ilk olu, yedek calisiyor' "socks5://127.0.0.1:1099" "127.0.0.1:$EchoPort" $true @('--fallback', "socks5://127.0.0.1:$SocksPort")
+    Test-Egress 'zincir: hepsi olu (ret)' "socks5://127.0.0.1:1099" "127.0.0.1:$EchoPort" $false
+
+    $chainFile = Join-Path $env:TEMP 'cable-outbounds.txt'
+    @('# test listesi', "olu | socks5://127.0.0.1:1099", "canli | socks5://127.0.0.1:$SocksPort") | Set-Content -Path $chainFile -Encoding ASCII
+    Test-Egress 'dosyadan zincir' "direct://" "127.0.0.1:$EchoPort" $true @('--outbound-file', $chainFile)
 }
 finally {
     if (-not $server.HasExited) { $server.Kill() }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -161,6 +162,64 @@ namespace Cable.Net
             }
 
             spec = result;
+            return true;
+        }
+
+        /// <summary>
+        /// Reads a list a user can keep: one URI per line, optional "name | uri", comments with
+        /// #. A whole-file base64 blob (what a subscription link returns) is decoded first.
+        /// </summary>
+        public static bool ParseFile(string path, out List<OutboundSpec> specs, out string error)
+        {
+            specs = new List<OutboundSpec>();
+            error = "";
+            string text;
+            try { text = File.ReadAllText(path); }
+            catch (Exception ex) { error = "çıkış dosyası okunamadı: " + ex.Message; return false; }
+
+            string trimmed = text.Trim();
+            if (trimmed.IndexOf("://", StringComparison.Ordinal) < 0 && trimmed.Length > 16 && LooksBase64(trimmed))
+            {
+                try { text = Encoding.UTF8.GetString(Convert.FromBase64String(trimmed)); }
+                catch { /* not base64 after all; parse it as text */ }
+            }
+
+            int lineNumber = 0;
+            foreach (string raw in text.Split('\n'))
+            {
+                lineNumber++;
+                string line = raw.Trim();
+                if (line.Length == 0 || line.StartsWith("#", StringComparison.Ordinal)) continue;
+
+                string label = null;
+                int bar = line.IndexOf('|');
+                if (bar > 0 && line.IndexOf("://", StringComparison.Ordinal) > bar)
+                {
+                    label = line.Substring(0, bar).Trim();
+                    line = line.Substring(bar + 1).Trim();
+                }
+
+                OutboundSpec spec;
+                string lineError;
+                if (!TryParse(line, out spec, out lineError))
+                {
+                    error = "satır " + lineNumber + ": " + lineError;
+                    return false;
+                }
+                if (!string.IsNullOrEmpty(label)) spec.Label = label;
+                specs.Add(spec);
+            }
+            if (specs.Count == 0) { error = "dosyada çıkış yok"; return false; }
+            return true;
+        }
+
+        private static bool LooksBase64(string value)
+        {
+            foreach (char c in value)
+            {
+                if (char.IsLetterOrDigit(c) || c == '+' || c == '/' || c == '=' || char.IsWhiteSpace(c)) continue;
+                return false;
+            }
             return true;
         }
 

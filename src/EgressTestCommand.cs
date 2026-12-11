@@ -19,23 +19,27 @@ namespace Cable
             string target = null;
             int count = 1;
             int timeoutMs = 8000;
+            var fallbacks = new System.Collections.Generic.List<string>();
+            string file = null;
 
             for (int i = 0; i < args.Length; i++)
             {
                 if (args[i] == "--egress-test" && i + 1 < args.Length) { uri = args[++i]; continue; }
+                if (args[i] == "--outbound-file" && i + 1 < args.Length) { file = args[++i]; continue; }
                 if (args[i] == "--target" && i + 1 < args.Length) { target = args[++i]; continue; }
                 if (args[i] == "--count" && i + 1 < args.Length) { int.TryParse(args[++i], out count); continue; }
                 if (args[i] == "--timeout" && i + 1 < args.Length) { int.TryParse(args[++i], out timeoutMs); continue; }
+                if (args[i] == "--fallback" && i + 1 < args.Length) { fallbacks.Add(args[++i]); continue; }
             }
-            if (string.IsNullOrEmpty(uri) || string.IsNullOrEmpty(target))
+            if ((string.IsNullOrEmpty(uri) && string.IsNullOrEmpty(file)) || string.IsNullOrEmpty(target))
             {
-                Console.Error.WriteLine("kullanım: cable.exe --egress-test <çıkış-uri> --target <host:port> [--count N]");
+                Console.Error.WriteLine("kullanım: cable.exe --egress-test <çıkış-uri> --target <host:port> [--count N] [--fallback uri]");
                 return 2;
             }
 
-            OutboundSpec spec;
-            string error;
-            if (!OutboundSpec.TryParse(uri, out spec, out error))
+            OutboundSpec spec = null;
+            string error = "";
+            if (string.IsNullOrEmpty(file) && !OutboundSpec.TryParse(uri, out spec, out error))
             {
                 Console.Error.WriteLine("çıkış geçersiz: " + error);
                 return 2;
@@ -56,8 +60,47 @@ namespace Cable
                 return 2;
             }
 
-            IDialer dialer = OutboundSpec.CreateDialer(spec, null, timeoutMs, null);
-            Console.WriteLine("çıkış : " + spec.Display);
+            IDialer dialer;
+            string display;
+            if (!string.IsNullOrEmpty(file))
+            {
+                System.Collections.Generic.List<OutboundSpec> specs;
+                string fileError;
+                if (!OutboundSpec.ParseFile(file, out specs, out fileError))
+                {
+                    Console.Error.WriteLine("çıkış dosyası geçersiz: " + fileError);
+                    return 2;
+                }
+                var chain = new OutboundChain();
+                foreach (OutboundSpec item in specs)
+                    chain.Add(OutboundSpec.CreateDialer(item, null, timeoutMs, null), item.Display);
+                dialer = chain;
+                display = chain.Display;
+            }
+            else if (fallbacks.Count > 0)
+            {
+                var chain = new OutboundChain();
+                chain.Add(OutboundSpec.CreateDialer(spec, null, timeoutMs, null), spec.Display);
+                foreach (string fallback in fallbacks)
+                {
+                    OutboundSpec extra;
+                    string fallbackError;
+                    if (!OutboundSpec.TryParse(fallback, out extra, out fallbackError))
+                    {
+                        Console.Error.WriteLine("yedek çıkış geçersiz: " + fallbackError);
+                        return 2;
+                    }
+                    chain.Add(OutboundSpec.CreateDialer(extra, null, timeoutMs, null), extra.Display);
+                }
+                dialer = chain;
+                display = chain.Display;
+            }
+            else
+            {
+                dialer = OutboundSpec.CreateDialer(spec, null, timeoutMs, null);
+                display = spec.Display;
+            }
+            Console.WriteLine("çıkış : " + display);
             Console.WriteLine("hedef : " + remote + ":" + port);
             Console.WriteLine("tekrar: " + count);
 

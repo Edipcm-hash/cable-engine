@@ -12,6 +12,9 @@ namespace Cable.Engine
         /// <summary>Where scoped connections go on the internet leg. Null keeps the mode default.</summary>
         public OutboundSpec Outbound;
 
+        /// <summary>Several outbounds: tried in order, first success wins (a profile/subscription).</summary>
+        public List<OutboundSpec> Outbounds = new List<OutboundSpec>();
+
         public string AdapterName = "Cable";
         public string WintunPath = @"C:\ProgramData\NestOfNET\wintun.dll";
         public IPAddress TunnelAddress = IPAddress.Parse("172.20.0.1");

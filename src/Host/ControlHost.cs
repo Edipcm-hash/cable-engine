@@ -75,6 +75,10 @@ namespace Cable.Host
         public string AdapterName { get; set; }
         /// <summary>Outbound URI (socks5://, http://, vless://) applied to scoped traffic.</summary>
         public string OutboundUri { get; set; }
+        /// <summary>Repeatable outbounds: tried in order, first success wins.</summary>
+        public List<string> OutboundUris { get; set; }
+        /// <summary>A file of outbound URIs (or a base64 subscription blob).</summary>
+        public string OutboundFile { get; set; }
         /// <summary>"block" captures and refuses IPv6 instead of letting it out on the line.</summary>
         public string IpV6 { get; set; }
         /// <summary>Explicit wintun.dll path; empty keeps the profile default.</summary>
@@ -284,15 +288,34 @@ namespace Cable.Host
             if (!string.IsNullOrEmpty(IpV6)) profile.IpV6 = IpV6;
             if (!string.IsNullOrEmpty(WintunPath)) profile.WintunPath = WintunPath;
             profile.FailClosed = FailClosed;
+            if (!string.IsNullOrEmpty(OutboundFile))
+            {
+                List<OutboundSpec> fromFile;
+                string fileError;
+                if (!OutboundSpec.ParseFile(OutboundFile, out fromFile, out fileError))
+                    throw new InvalidOperationException("çıkış dosyası geçersiz: " + fileError);
+                profile.Outbounds.AddRange(fromFile);
+            }
+            if (OutboundUris != null)
+            {
+                foreach (string uri in OutboundUris)
+                {
+                    OutboundSpec outbound;
+                    string outboundError;
+                    if (!OutboundSpec.TryParse(uri, out outbound, out outboundError))
+                        throw new InvalidOperationException("çıkış tanımı geçersiz: " + outboundError);
+                    profile.Outbounds.Add(outbound);
+                }
+            }
             if (!string.IsNullOrEmpty(OutboundUri))
             {
                 OutboundSpec outbound;
                 string outboundError;
                 if (!OutboundSpec.TryParse(OutboundUri, out outbound, out outboundError))
                     throw new InvalidOperationException("çıkış tanımı geçersiz: " + outboundError);
-                profile.Outbound = outbound;
-                Log("çıkış: " + outbound.Display);
+                profile.Outbounds.Add(outbound);
             }
+            if (profile.Outbounds.Count > 0) Log("çıkış: " + profile.Outbounds.Count + " aday");
             foreach (string name in _scope) profile.ProcessNames.Add(name);
             if (!string.IsNullOrEmpty(ScopeFile))
             {

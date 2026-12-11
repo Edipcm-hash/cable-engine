@@ -35,7 +35,7 @@ function Cleanup {
     Get-NetFirewallRule -DisplayName 'Cable-Block-*' -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue
     Remove-CableAdapter
     Get-NetRoute -AddressFamily IPv4 -ErrorAction SilentlyContinue |
-        Where-Object { $_.DestinationPrefix -in @('0.0.0.0/1', '128.0.0.0/1') -and $_.InterfaceAlias -eq 'Cable' } |
+        Where-Object { $_.DestinationPrefix -in @('0.0.0.0/1', '128.0.0.0/1') } |
         Remove-NetRoute -Confirm:$false -ErrorAction SilentlyContinue
     Get-NetRoute -AddressFamily IPv6 -ErrorAction SilentlyContinue |
         Where-Object { $_.DestinationPrefix -in @('::/1', '8000::/1') -and $_.InterfaceAlias -eq 'Cable' } |
@@ -72,7 +72,7 @@ try {
     # Remove whatever the dead engine left behind (adapter/routes) so only the firewall decides.
     Remove-CableAdapter
     Get-NetRoute -AddressFamily IPv4 -ErrorAction SilentlyContinue |
-        Where-Object { $_.DestinationPrefix -in @('0.0.0.0/1', '128.0.0.0/1') -and $_.InterfaceAlias -eq 'Cable' } |
+        Where-Object { $_.DestinationPrefix -in @('0.0.0.0/1', '128.0.0.0/1') } |
         Remove-NetRoute -Confirm:$false -ErrorAction SilentlyContinue
     Start-Sleep -Seconds 1
 

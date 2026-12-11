@@ -1,5 +1,42 @@
 # Değişiklik günlüğü
 
+## 2.0.0 — kendi sunucun
+
+### Çıkış zinciri ve profil dosyası
+
+- Birden çok `--outbound` ve/veya `--outbound-file <dosya>`: sırayla denenir, ilk başarılı
+  olan kazanır. Bir uç engellendiğinde sonraki onu kapatır.
+- Dosya biçimi: satır başına bir URI, isteğe bağlı `ad | uri`, `#` yorum. Dosyanın tamamı
+  base64 ise (abonelik bağlantısının döndürdüğü biçim) önce çözülür.
+- `/v1/status` `outbound` alanı zinciri `a > b` olarak gösterir.
+- **Kanıt:** `test\egress.ps1` **12/12** — ölü ilk uç + çalışan yedek, hepsi ölü (ret),
+  dosyadan zincir dahil.
+
+### IPv6 tünel modu (TCP + UDP)
+
+- `--ipv6 tunnel`: v6 TCP sonlandırıcıya, v6 UDP relay'e gider; blok modunda reddedilir.
+- WARP içinde v6 yok: o modda v6 akışı sessizce sızmaz, açık hata döner.
+- **Kanıt:** `--selftest` 69/69 (v6 TCP el sıkışma/checksum/MSS, v6 UDP loopback yankısı),
+  `test\ipv6.ps1` 7/7 canlı.
+
+### Fail-closed kill switch
+
+- `--fail-closed`: kapsam içi programlar fiziksel arayüzde bloklanır, TUN tek yol kalır;
+  motor ikilisi muaf. `kill -9` sonrası kurallar kalır (fail-closed), temiz kapanış kaldırır.
+- **Kanıt:** `test\killswitch.ps1` 7/7.
+
+### Egress çeşitliliği
+
+- `--outbound`: `direct`, `dpi`, `warp`, `socks5` (RFC 1928/1929), `http` (CONNECT + Basic),
+  `vless` (TCP + TLS). Şifreler/UUID loglara yazılmaz; REALITY ve WebSocket açıkça reddedilir.
+- `--egress-test`: TUN, rota ve yönetici hakkı olmadan tek çıkışı uçtan uca doğrular.
+
+### Altyapı
+
+- Kaynak/ürün kayması kapatıldı: yayımlanan kaynak gönderilen ikiliyle aynı.
+- CI: derleme + `--selftest` + AEAD tabanı + egress matrisi.
+- Sürüm tek kaynağı (`VERSION` + git sha), `--version` ve `/v1/status` `build` alanı.
+
 ## 2.0.0-dev — kendi sunucun (devam ediyor)
 
 ''### Fail-closed kill switch

@@ -148,13 +148,29 @@ namespace Cable.Engine
             _warp = _profile.Mode == "warp" ? new WarpDialer(_profile.WarpAddress, _profile.DialTimeoutMs) : null;
 
             // A profile outbound (SOCKS5, HTTP CONNECT, VLESS, warp, direct) replaces the mode's
-            // default for scoped traffic. The mode still decides how packets are captured.
-            if (_profile.Outbound != null)
+            // default for scoped traffic. Several of them form a failover chain.
+            if (_profile.Outbounds.Count > 0 || _profile.Outbound != null)
             {
-                if (_profile.Outbound.Kind == OutboundKind.Warp && _profile.Mode != "warp")
-                    throw new InvalidOperationException("warp çıkışı için --mode warp gerekli");
-                _primary = OutboundSpec.CreateDialer(_profile.Outbound, _physical, _profile.DialTimeoutMs, _profile.WarpAddress);
-                _status.Outbound = _profile.Outbound.Display;
+                List<OutboundSpec> specs = _profile.Outbounds.Count > 0
+                    ? _profile.Outbounds
+                    : new List<OutboundSpec> { _profile.Outbound };
+                if (specs.Count == 1)
+                {
+                    _primary = OutboundSpec.CreateDialer(specs[0], _physical, _profile.DialTimeoutMs, _profile.WarpAddress);
+                    _status.Outbound = specs[0].Display;
+                }
+                else
+                {
+                    var chain = new OutboundChain();
+                    foreach (OutboundSpec spec in specs)
+                    {
+                        if (spec.Kind == OutboundKind.Warp && _profile.Mode != "warp")
+                            throw new InvalidOperationException("warp çıkışı için --mode warp gerekli");
+                        chain.Add(OutboundSpec.CreateDialer(spec, _physical, _profile.DialTimeoutMs, _profile.WarpAddress), spec.Display);
+                    }
+                    _primary = chain;
+                    _status.Outbound = chain.Display;
+                }
             }
             else
             {

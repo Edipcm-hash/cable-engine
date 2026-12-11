@@ -28,7 +28,8 @@ namespace Cable
             string accountPath = WarpAccountFile.DefaultPath;
             bool plain = false;
             int hold = 0;
-            string outbound = "";
+            string outboundFile = "";
+            var outboundUris = new System.Collections.Generic.List<string>();
             string ipv6 = "off";
             bool failClosed = false;
             var extraScope = new System.Collections.Generic.List<string>();
@@ -45,7 +46,8 @@ namespace Cable
                 if (args[i] == "--port" && i + 1 < args.Length) { int.TryParse(args[++i], out port); continue; }
                 if (args[i] == "--account" && i + 1 < args.Length) { accountPath = args[++i]; continue; }
                 if (args[i] == "--plain") { plain = true; continue; }
-                if (args[i] == "--outbound" && i + 1 < args.Length) { outbound = args[++i]; continue; }
+                if (args[i] == "--outbound" && i + 1 < args.Length) { outboundUris.Add(args[++i]); continue; }
+                if (args[i] == "--outbound-file" && i + 1 < args.Length) { outboundFile = args[++i]; continue; }
                 if (args[i] == "--ipv6" && i + 1 < args.Length) { ipv6 = args[++i]; continue; }
                 if (args[i] == "--fail-closed") { failClosed = true; continue; }
                 if (args[i] == "--hold" && i + 1 < args.Length) { int.TryParse(args[++i], out hold); continue; }
@@ -62,16 +64,27 @@ namespace Cable
             profile.IpV6 = ipv6;
             profile.FailClosed = failClosed;
             profile.FragPort = fragPort;
-            if (!string.IsNullOrEmpty(outbound))
+            if (!string.IsNullOrEmpty(outboundFile))
+            {
+                List<OutboundSpec> fromFile;
+                string fileError;
+                if (!OutboundSpec.ParseFile(outboundFile, out fromFile, out fileError))
+                {
+                    Console.Error.WriteLine("çıkış dosyası geçersiz: " + fileError);
+                    return 2;
+                }
+                profile.Outbounds.AddRange(fromFile);
+            }
+            foreach (string uri in outboundUris)
             {
                 OutboundSpec spec;
                 string outboundError;
-                if (!OutboundSpec.TryParse(outbound, out spec, out outboundError))
+                if (!OutboundSpec.TryParse(uri, out spec, out outboundError))
                 {
                     Console.Error.WriteLine("çıkış geçersiz: " + outboundError);
                     return 2;
                 }
-                profile.Outbound = spec;
+                profile.Outbounds.Add(spec);
             }
             profile.Log = delegate(string message) { Console.WriteLine("  · " + message); };
             SplittingEgress.Trace = delegate(string message) { Console.WriteLine("  » " + message); };

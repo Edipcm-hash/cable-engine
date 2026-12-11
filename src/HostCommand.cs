@@ -47,6 +47,8 @@ namespace Cable
             string adapter = "Cable";
             string scopeFile = "";
             string outbound = "";
+            string outboundFile = "";
+            var outboundUris = new System.Collections.Generic.List<string>();
             string ipv6 = "off";
             bool failClosed = false;
             string wintun = "";
@@ -54,7 +56,8 @@ namespace Cable
             {
                 if (args[i] == "--scope-file" && i + 1 < args.Length) { scopeFile = args[++i]; continue; }
                 if (args[i] == "--adapter" && i + 1 < args.Length) { adapter = args[++i]; continue; }
-                if (args[i] == "--outbound" && i + 1 < args.Length) { outbound = args[++i]; continue; }
+                if (args[i] == "--outbound" && i + 1 < args.Length) { outboundUris.Add(args[++i]); continue; }
+                if (args[i] == "--outbound-file" && i + 1 < args.Length) { outboundFile = args[++i]; continue; }
                 if (args[i] == "--ipv6" && i + 1 < args.Length) { ipv6 = args[++i]; continue; }
                 if (args[i] == "--fail-closed") { failClosed = true; continue; }
                 if (args[i] == "--wintun" && i + 1 < args.Length) { wintun = args[++i]; continue; }
@@ -63,6 +66,8 @@ namespace Cable
             host.ScopeFile = scopeFile;
             host.AdapterName = adapter;
             host.OutboundUri = outbound;
+            host.OutboundUris = outboundUris;
+            host.OutboundFile = outboundFile;
             host.IpV6 = ipv6;
             host.FailClosed = failClosed;
             host.WintunPath = wintun;

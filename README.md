@@ -6,7 +6,7 @@
 inside [NestOfNET](https://github.com/Edipcm-hash/NestOfNET) (the successor of WarpCord and
 NetCord), but it is a standalone project with no dependency on any app.
 
-Version **2.0.0-dev** · MIT · Windows 10 1809+ / 11 (x64) · .NET Framework 4.8 · no SDK, no NuGet,
+Version **2.0.0** · MIT · Windows 10 1809+ / 11 (x64) · .NET Framework 4.8 · no SDK, no NuGet,
 no Python, no downloads at install time.
 
 ```
@@ -137,6 +137,16 @@ CI matrix runs it for SOCKS5 (address, domain, auth), HTTP CONNECT (plain, auth)
 (TCP, TLS), plus two cases that must fail. Passwords and UUIDs never appear in logs or status.
 REALITY and WebSocket are refused loudly instead of approximated: half an implementation would
 look encrypted and not be.
+
+Several outbounds form a failover chain: they are tried in order and the first success wins.
+
+```bat
+cable.exe --outbound "socks5://127.0.0.1:1080" --outbound "vless://uuid@backup:443?security=tls"
+cable.exe --outbound-file outbounds.txt
+```
+
+The file takes one URI per line, an optional `name | uri`, and `#` comments. A whole-file base64
+blob — what a subscription link returns — is decoded first.
 
 ## 5. Build
 
