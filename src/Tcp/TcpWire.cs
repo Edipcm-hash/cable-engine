@@ -1,5 +1,6 @@
 using System;
 using System.Net;
+using System.Threading;
 using Cable.Net;
 
 namespace Cable.Tcp
@@ -38,18 +39,26 @@ namespace Cable.Tcp
     /// <summary>IPv4 + TCP wire format: build a segment, parse one, checksum it.</summary>
     internal static class TcpWire
     {
-        private static readonly object IdGate = new object();
-        private static ushort _sequence = (ushort)new Random().Next(1, 60000);
+        private static int _sequence = new Random().Next(1, 60000);
 
         public static byte[] Build(IPAddress source, int sourcePort, IPAddress destination, int destinationPort,
+            uint sequence, uint acknowledgement, byte flags, ushort window, byte[] options, byte[] payload, int payloadLength)
+        {
+            return Build(source.GetAddressBytes(), destination.GetAddressBytes(), sourcePort, destinationPort,
+                sequence, acknowledgement, flags, window, options, payload, payloadLength);
+        }
+
+        /// <summary>
+        /// Same wire format, but the caller owns the address bytes. A tunnelled connection
+        /// builds one packet per segment (and one per ACK); re-running GetAddressBytes for
+        /// both ends on every packet was two throwaway arrays in the hottest path.
+        /// </summary>
+        public static byte[] Build(byte[] sourceBytes, byte[] destinationBytes, int sourcePort, int destinationPort,
             uint sequence, uint acknowledgement, byte flags, ushort window, byte[] options, byte[] payload, int payloadLength)
         {
             int tcpHeaderLength = 20 + (options == null ? 0 : options.Length);
             int total = 20 + tcpHeaderLength + payloadLength;
             byte[] packet = new byte[total];
-
-            byte[] sourceBytes = source.GetAddressBytes();
-            byte[] destinationBytes = destination.GetAddressBytes();
 
             packet[0] = 0x45;
             packet[1] = 0;
@@ -165,11 +174,7 @@ namespace Cable.Tcp
 
         private static ushort NextId()
         {
-            lock (IdGate)
-            {
-                _sequence++;
-                return _sequence;
-            }
+            return (ushort)Interlocked.Increment(ref _sequence);
         }
 
         public static uint Load32(byte[] data, int offset)

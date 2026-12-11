@@ -15,10 +15,10 @@ namespace Cable.Net
     }
 
     /// <summary>
-    /// Maps a captured 4-tuple back to the process that owns it, the same way sing-box does
-    /// on Windows: the kernel's TCP/UDP owner tables plus the image path. This is what makes
-    /// a real per-process split possible, and it is also what keeps the tunnel's own helper
-    /// traffic out of the tunnel.
+    /// Maps a captured 4-tuple back to the process that owns it. The owner table is cached
+    /// for a short interval: a browser opening ten sockets should not pay for ten full
+    /// GetExtendedTcpTable scans. A missing entry forces one refresh so a new connection is
+    /// not misrouted. Image paths have their own 30 s cache.
     /// </summary>
     internal static class ProcessLookup
     {
@@ -39,6 +39,8 @@ namespace Cable.Net
         private static extern bool QueryFullProcessImageNameW(IntPtr process, uint flags, StringBuilder name, ref int size);
 
         private const uint ProcessQueryLimitedInformation = 0x1000;
+        private static readonly TimeSpan TableTtl = TimeSpan.FromMilliseconds(250);
+        private static readonly object Gate = new object();
 
         private sealed class CacheEntry
         {
@@ -46,91 +48,156 @@ namespace Cable.Net
             public DateTime At;
         }
 
-        private static readonly object Gate = new object();
-        private static readonly Dictionary<int, CacheEntry> Cache = new Dictionary<int, CacheEntry>();
+        // The owner table is indexed by the exact 4-tuple, so a SYN lookup is a hash hit
+        // instead of a linear scan over every socket on the machine.
+        private static Dictionary<long, int> _tcpIndex;
+        private static DateTime _tcpAt = DateTime.MinValue;
+        private static Dictionary<int, int> _udpIndex;
+        private static DateTime _udpAt = DateTime.MinValue;
+
+        private static readonly Dictionary<int, CacheEntry> ImageCache = new Dictionary<int, CacheEntry>();
 
         public static FlowOwner ForTcp(IPAddress remote, int remotePort, int localPort)
+        {
+            uint remoteValue = RemoteValue(remote);
+            int remotePortNetwork = NetworkPort(remotePort);
+            int localPortNetwork = NetworkPort(localPort);
+            int pid = 0;
+            lock (Gate)
+            {
+                if (_tcpIndex == null || DateTime.UtcNow - _tcpAt > TableTtl) RefreshTcpLocked();
+                pid = FindTcpLocked(remoteValue, remotePortNetwork, localPortNetwork);
+                if (pid == 0)
+                {
+                    RefreshTcpLocked();
+                    pid = FindTcpLocked(remoteValue, remotePortNetwork, localPortNetwork);
+                }
+            }
+            if (pid == 0) return null;
+            var owner = new FlowOwner();
+            owner.Pid = pid;
+            FillImage(owner);
+            return owner;
+        }
+
+        public static FlowOwner ForUdp(int localPort)
+        {
+            int localPortNetwork = NetworkPort(localPort);
+            int pid = 0;
+            lock (Gate)
+            {
+                if (_udpIndex == null || DateTime.UtcNow - _udpAt > TableTtl) RefreshUdpLocked();
+                pid = FindUdpLocked(localPortNetwork);
+                if (pid == 0)
+                {
+                    RefreshUdpLocked();
+                    pid = FindUdpLocked(localPortNetwork);
+                }
+            }
+            if (pid == 0) return null;
+            var owner = new FlowOwner();
+            owner.Pid = pid;
+            FillImage(owner);
+            return owner;
+        }
+
+        private static long TcpKey(uint remoteAddress, int remotePort, int localPort)
+        {
+            // 16 + 16 + 32 bits: exactly the 4-tuple, no string allocation per lookup.
+            return ((long)localPort << 48) | ((long)remotePort << 32) | (long)remoteAddress;
+        }
+
+        private static int FindTcpLocked(uint remoteAddress, int remotePort, int localPort)
+        {
+            int pid;
+            return _tcpIndex != null && _tcpIndex.TryGetValue(TcpKey(remoteAddress, remotePort, localPort), out pid) ? pid : 0;
+        }
+
+        private static int FindUdpLocked(int localPort)
+        {
+            int pid;
+            return _udpIndex != null && _udpIndex.TryGetValue(localPort, out pid) ? pid : 0;
+        }
+
+        private static void RefreshTcpLocked()
         {
             IntPtr table = IntPtr.Zero;
             try
             {
                 int size = 0;
                 uint status = GetExtendedTcpTable(IntPtr.Zero, ref size, false, AfInet, TcpTableOwnerPidAll, 0);
-                if (status != ErrorInsufficientBuffer && status != 0) return null;
-                if (size <= 0) return null;
+                if (status != ErrorInsufficientBuffer && status != 0) return;
+                if (size <= 0) return;
                 table = Marshal.AllocHGlobal(size);
                 status = GetExtendedTcpTable(table, ref size, false, AfInet, TcpTableOwnerPidAll, 0);
-                if (status != 0) return null;
+                if (status != 0) return;
 
                 int count = Marshal.ReadInt32(table);
                 IntPtr row = new IntPtr(table.ToInt64() + 4);
-                byte[] remoteBytes = remote.GetAddressBytes();
-                uint remoteValue = (uint)(remoteBytes[0] | (remoteBytes[1] << 8) | (remoteBytes[2] << 16) | (remoteBytes[3] << 24));
-                int remotePortNetwork = ((remotePort & 0xFF) << 8) | ((remotePort >> 8) & 0xFF);
-                int localPortNetwork = ((localPort & 0xFF) << 8) | ((localPort >> 8) & 0xFF);
-
+                var index = new Dictionary<long, int>(count);
                 for (int i = 0; i < count; i++)
                 {
                     // MIB_TCPROW_OWNER_PID: state(0) localAddr(4) localPort(8) remoteAddr(12)
                     //                       remotePort(16) owningPid(20)
                     IntPtr current = new IntPtr(row.ToInt64() + i * 24);
-                    int localPortValue = Marshal.ReadInt32(current, 8);
+                    int localPort = Marshal.ReadInt32(current, 8);
                     uint remoteAddress = (uint)Marshal.ReadInt32(current, 12);
-                    int remotePortValue = Marshal.ReadInt32(current, 16);
+                    int remotePort = Marshal.ReadInt32(current, 16);
                     int pid = Marshal.ReadInt32(current, 20);
-                    if (localPortValue == localPortNetwork && remotePortValue == remotePortNetwork && remoteAddress == remoteValue)
-                    {
-                        var owner = new FlowOwner();
-                        owner.Pid = pid;
-                        FillImage(owner);
-                        return owner;
-                    }
+                    if (pid != 0) index[TcpKey(remoteAddress, remotePort, localPort)] = pid;
                 }
-                return null;
+                _tcpIndex = index;
+                _tcpAt = DateTime.UtcNow;
             }
-            catch { return null; }
+            catch { }
             finally
             {
                 if (table != IntPtr.Zero) Marshal.FreeHGlobal(table);
             }
         }
 
-        public static FlowOwner ForUdp(int localPort)
+        private static void RefreshUdpLocked()
         {
             IntPtr table = IntPtr.Zero;
             try
             {
                 int size = 0;
                 uint status = GetExtendedUdpTable(IntPtr.Zero, ref size, false, AfInet, UdpTableOwnerPid, 0);
-                if (status != ErrorInsufficientBuffer && status != 0) return null;
-                if (size <= 0) return null;
+                if (status != ErrorInsufficientBuffer && status != 0) return;
+                if (size <= 0) return;
                 table = Marshal.AllocHGlobal(size);
                 status = GetExtendedUdpTable(table, ref size, false, AfInet, UdpTableOwnerPid, 0);
-                if (status != 0) return null;
+                if (status != 0) return;
 
                 int count = Marshal.ReadInt32(table);
                 IntPtr row = new IntPtr(table.ToInt64() + 4);
-                int localPortNetwork = ((localPort & 0xFF) << 8) | ((localPort >> 8) & 0xFF);
+                var index = new Dictionary<int, int>(count);
                 for (int i = 0; i < count; i++)
                 {
                     IntPtr current = new IntPtr(row.ToInt64() + i * 12);
-                    int localPortValue = Marshal.ReadInt32(current, 4);
+                    int localPort = Marshal.ReadInt32(current, 4);
                     int pid = Marshal.ReadInt32(current, 8);
-                    if (localPortValue == localPortNetwork)
-                    {
-                        var owner = new FlowOwner();
-                        owner.Pid = pid;
-                        FillImage(owner);
-                        return owner;
-                    }
+                    if (pid != 0) index[localPort] = pid;
                 }
-                return null;
+                _udpIndex = index;
+                _udpAt = DateTime.UtcNow;
             }
-            catch { return null; }
+            catch { }
             finally
             {
                 if (table != IntPtr.Zero) Marshal.FreeHGlobal(table);
             }
+        }
+
+        private static uint RemoteValue(IPAddress remote)
+        {
+            byte[] bytes = remote.GetAddressBytes();
+            return (uint)(bytes[0] | (bytes[1] << 8) | (bytes[2] << 16) | (bytes[3] << 24));
+        }
+
+        private static int NetworkPort(int port)
+        {
+            return ((port & 0xFF) << 8) | ((port >> 8) & 0xFF);
         }
 
         private static void FillImage(FlowOwner owner)
@@ -138,7 +205,7 @@ namespace Cable.Net
             lock (Gate)
             {
                 CacheEntry cached;
-                if (Cache.TryGetValue(owner.Pid, out cached) && (DateTime.UtcNow - cached.At).TotalSeconds < 30)
+                if (ImageCache.TryGetValue(owner.Pid, out cached) && (DateTime.UtcNow - cached.At).TotalSeconds < 30)
                 {
                     owner.ImageName = cached.Owner.ImageName;
                     owner.ImagePath = cached.Owner.ImagePath;
@@ -153,7 +220,8 @@ namespace Cable.Net
                 var entry = new CacheEntry();
                 entry.Owner = owner;
                 entry.At = DateTime.UtcNow;
-                Cache[owner.Pid] = entry;
+                if (ImageCache.Count > 512) ImageCache.Clear();
+                ImageCache[owner.Pid] = entry;
             }
         }
 
@@ -172,4 +240,3 @@ namespace Cable.Net
         }
     }
 }
-

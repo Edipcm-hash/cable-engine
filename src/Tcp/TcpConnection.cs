@@ -32,8 +32,9 @@ namespace Cable.Tcp
 
         private readonly object _gate = new object();
         private readonly TcpStack _stack;
-        private readonly IPAddress _localAddress;
         private readonly IPAddress _remoteAddress;
+        private readonly byte[] _localBytes;
+        private readonly byte[] _remoteBytes;
         private readonly int _localPort;
         private readonly int _remotePort;
         private readonly IDialer _dialer;
@@ -77,8 +78,9 @@ namespace Cable.Tcp
             IDialer dialer, string host)
         {
             _stack = stack;
-            _localAddress = localAddress;
             _remoteAddress = remoteAddress;
+            _localBytes = localAddress.GetAddressBytes();
+            _remoteBytes = remoteAddress.GetAddressBytes();
             _localPort = localPort;
             _remotePort = remotePort;
             _dialer = dialer;
@@ -98,11 +100,17 @@ namespace Cable.Tcp
         public bool IsClosed { get { lock (_gate) { return _state == State.Closed; } } }
         public bool IsEstablished { get { lock (_gate) { return _state == State.Established || _state == State.TimeWait; } } }
 
+        private static readonly object RngGate = new object();
+        private static readonly RandomNumberGenerator Rng = RandomNumberGenerator.Create();
+        private static readonly byte[] IsnScratch = new byte[4];
+
         private static uint RandomUInt()
         {
-            byte[] random = new byte[4];
-            using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(random);
-            return (uint)((random[0] << 24) | (random[1] << 16) | (random[2] << 8) | random[3]);
+            lock (RngGate)
+            {
+                Rng.GetBytes(IsnScratch);
+                return (uint)((IsnScratch[0] << 24) | (IsnScratch[1] << 16) | (IsnScratch[2] << 8) | IsnScratch[3]);
+            }
         }
 
         // ------------------------------------------------------------- app side --
@@ -174,7 +182,7 @@ namespace Cable.Tcp
                 _myUna = _myIsn;
                 _lastAdvertised = WindowLocked();
                 byte[] options = TcpWire.SynOptions(_mss, WindowScale, true);
-                byte[] packet = TcpWire.Build(_remoteAddress, _remotePort, _localAddress, _localPort,
+                byte[] packet = TcpWire.Build(_remoteBytes, _localBytes, _remotePort, _localPort,
                     _myIsn, _theirNext, (byte)(TcpFlags.Syn | TcpFlags.Ack), _lastAdvertised, options, null, 0);
                 _stack.SendPacket(packet);
             }
@@ -193,7 +201,7 @@ namespace Cable.Tcp
         {
             ushort window = WindowLocked();
             _lastAdvertised = window;
-            byte[] packet = TcpWire.Build(_remoteAddress, _remotePort, _localAddress, _localPort,
+            byte[] packet = TcpWire.Build(_remoteBytes, _localBytes, _remotePort, _localPort,
                 _myNext, _theirNext, TcpFlags.Ack, window, null, null, 0);
             _stack.SendPacket(packet);
         }
@@ -205,7 +213,7 @@ namespace Cable.Tcp
             // An ACK-bearing reset is the only one Windows accepts while the app is still in
             // SYN_SENT; without it the app hangs until its own timeout.
             byte flags = ack > 0 ? (byte)(TcpFlags.Rst | TcpFlags.Ack) : TcpFlags.Rst;
-            byte[] packet = TcpWire.Build(_remoteAddress, _remotePort, _localAddress, _localPort,
+            byte[] packet = TcpWire.Build(_remoteBytes, _localBytes, _remotePort, _localPort,
                 ack > 0 ? seq : 0, ack, flags, 0, null, null, 0);
             _stack.SendPacket(packet);
         }
@@ -434,7 +442,7 @@ namespace Cable.Tcp
 
                     ushort window = WindowLocked();
                     _lastAdvertised = window;
-                    byte[] packet = TcpWire.Build(_remoteAddress, _remotePort, _localAddress, _localPort,
+                    byte[] packet = TcpWire.Build(_remoteBytes, _localBytes, _remotePort, _localPort,
                         _myNext, _theirNext, (byte)(TcpFlags.Ack | TcpFlags.Psh), window, null, piece, piece.Length);
                     _myNext += (uint)take;
                     BytesDown += take;
@@ -450,7 +458,7 @@ namespace Cable.Tcp
             if (!_finSent && _sendQueue.Count == 0 && (_egressClosed || _appFinReceived))
             {
                 _finSent = true;
-                byte[] packet = TcpWire.Build(_remoteAddress, _remotePort, _localAddress, _localPort,
+                byte[] packet = TcpWire.Build(_remoteBytes, _localBytes, _remotePort, _localPort,
                     _myNext, _theirNext, (byte)(TcpFlags.Fin | TcpFlags.Ack), WindowLocked(), null, null, 0);
                 _myNext++;
                 _stack.SendPacket(packet);
@@ -513,7 +521,7 @@ namespace Cable.Tcp
                 if (_state == State.Closed) return;
                 segment.SentAt = DateTime.UtcNow;
                 segment.Retries++;
-                packet = TcpWire.Build(_remoteAddress, _remotePort, _localAddress, _localPort,
+                packet = TcpWire.Build(_remoteBytes, _localBytes, _remotePort, _localPort,
                     segment.Seq, _theirNext, (byte)(TcpFlags.Ack | TcpFlags.Psh),
                     WindowLocked(), null, segment.Data, segment.Data.Length);
             }

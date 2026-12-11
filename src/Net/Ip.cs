@@ -91,12 +91,10 @@ namespace Cable.Net
             info.HeaderLength = headerLength;
             info.TotalLength = totalLength;
             info.Protocol = packet[9];
-            byte[] source = new byte[4];
-            byte[] destination = new byte[4];
-            Buffer.BlockCopy(packet, 12, source, 0, 4);
-            Buffer.BlockCopy(packet, 16, destination, 0, 4);
-            info.Source = new IPAddress(source);
-            info.Destination = new IPAddress(destination);
+            uint source = ((uint)packet[12] << 24) | ((uint)packet[13] << 16) | ((uint)packet[14] << 8) | packet[15];
+            uint destination = ((uint)packet[16] << 24) | ((uint)packet[17] << 16) | ((uint)packet[18] << 8) | packet[19];
+            info.Source = FromNetworkOrder(source);
+            info.Destination = FromNetworkOrder(destination);
             info.PayloadOffset = headerLength;
             info.PayloadLength = totalLength - headerLength;
             info.IsFragment = (((packet[6] << 8) | packet[7]) & 0x3FFF) != 0;
@@ -108,6 +106,18 @@ namespace Cable.Net
             }
             parsed = info;
             return true;
+        }
+
+        /// <summary>
+        /// The IPAddress(long) constructor takes host order, so a network-order word is
+        /// reversed here. Avoids the two throwaway byte[4] arrays the old path allocated for
+        /// every packet that entered or left the TUN.
+        /// </summary>
+        private static IPAddress FromNetworkOrder(uint value)
+        {
+            long host = ((long)(value & 0xFF) << 24) | ((long)((value >> 8) & 0xFF) << 16) |
+                        ((long)((value >> 16) & 0xFF) << 8) | ((value >> 24) & 0xFF);
+            return new IPAddress(host);
         }
 
         public static void Store16(byte[] data, int offset, ushort value)
@@ -127,16 +137,11 @@ namespace Cable.Net
             return (ushort)~sum;
         }
 
-        private static readonly object IdGate = new object();
-        private static ushort _sequence = (ushort)new Random().Next(1, 60000);
+        private static int _sequence = new Random().Next(1, 60000);
 
         private static ushort NextId()
         {
-            lock (IdGate)
-            {
-                _sequence++;
-                return _sequence;
-            }
+            return (ushort)System.Threading.Interlocked.Increment(ref _sequence);
         }
     }
 
