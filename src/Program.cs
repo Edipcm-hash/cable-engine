@@ -83,10 +83,32 @@ namespace Cable
         {
             Console.WriteLine(AppInfo.Product + " " + AppInfo.Version + " — kendi tünel motorumuz");
             Console.WriteLine();
-            Console.WriteLine("  cable.exe --selftest                 kripto/TCP vektörleri ve el sıkışma testleri");
+            Console.WriteLine("TÜNEL");
+            Console.WriteLine("  cable.exe --run [--mode auto|warp|dpi] [--scope Discord.exe,curl.exe]");
+            Console.WriteLine("                   [--outbound <uri>]... [--outbound-file <dosya>]");
+            Console.WriteLine("                   [--ipv6 off|block|tunnel] [--fail-closed]");
+            Console.WriteLine("  cable.exe --host --port 9098 [--token <jeton>] [--scope-file scope.json]");
+            Console.WriteLine("                   [--adapter Cable] [--outbound <uri>] [--fail-closed]");
+            Console.WriteLine("  cable.exe run   -c config.json      sing-box uyumluluğu");
+            Console.WriteLine("  cable.exe check -c config.json      config doğrula (sistem değişmez)");
+            Console.WriteLine();
+            Console.WriteLine("ÇIKIŞLAR");
+            Console.WriteLine("  socks5://kullanici:sifre@host:1080   http://kullanici:sifre@host:8080");
+            Console.WriteLine("  vless://uuid@host:443?security=tls&sni=host&insecure=0");
+            Console.WriteLine("  direct://   dpi://   warp://           birden çok --outbound = yedek zinciri");
+            Console.WriteLine();
+            Console.WriteLine("TEST / TANI");
+            Console.WriteLine("  cable.exe --selftest                 kripto, TCP ve IPv6 vektörleri");
             Console.WriteLine("  cable.exe --bench [--seconds N]      AEAD/el sıkışma ölçümü");
+            Console.WriteLine("  cable.exe --egress-test <uri> --target host:port [--fallback uri]");
             Console.WriteLine("  cable.exe --probe [--json]           WARP uçlarını süreç doğurmadan sına");
-            Console.WriteLine("  cable.exe --version                  sürüm");
+            Console.WriteLine("  cable.exe --dns-test <ad> [--repeat N] [--parallel N] [--cold]");
+            Console.WriteLine("  cable.exe --udp-test <host> <port>   STUN benzeri UDP yolu");
+            Console.WriteLine("  cable.exe --tun-test                 adaptör, adres, rota ve yakalama");
+            Console.WriteLine("  cable.exe --dpi-test --full          veri düzlemi testi (sabit hedef)");
+            Console.WriteLine("  cable.exe --wgtest <host:port> <peerKey> [--echo]");
+            Console.WriteLine("  cable.exe --status [--port 9098]     çalışan host'un durumu");
+            Console.WriteLine("  cable.exe --version                  sürüm ve derleme commit'i");
             Console.WriteLine();
             Console.WriteLine("Çıkış kodları: 0 ok · 1 test başarısız · 2 kullanım · 7 çalışma zamanı");
         }

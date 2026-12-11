@@ -1,6 +1,6 @@
 # Cable Engine acceptance matrix — the parts that can be proven on this line.
 # Usage: powershell -ExecutionPolicy Bypass -File test\acceptance.ps1 [--port 9110]
-param([int]$Port = 9110)
+param([int]$Port = 9110, [string]$Wintun = "")
 
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
@@ -19,7 +19,9 @@ function Api([string]$method, [string]$path, [string]$body) {
 }
 
 Write-Host "Cable Engine kabul matrisi (port $Port)"
-$hostProc = Start-Process -FilePath $exe -ArgumentList '--host', '--port', $Port, '--scope', 'curl.exe' -PassThru -WindowStyle Hidden
+$arguments = @('--host', '--port', $Port, '--scope', 'curl.exe')
+if ($Wintun) { $arguments += @('--wintun', $Wintun) }
+$hostProc = Start-Process -FilePath $exe -ArgumentList $arguments -PassThru -WindowStyle Hidden
 Start-Sleep -Seconds 3
 
 try {

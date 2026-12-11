@@ -149,11 +149,9 @@ namespace Cable.Engine
 
             // A profile outbound (SOCKS5, HTTP CONNECT, VLESS, warp, direct) replaces the mode's
             // default for scoped traffic. Several of them form a failover chain.
-            if (_profile.Outbounds.Count > 0 || _profile.Outbound != null)
+            if (_profile.Outbounds.Count > 0)
             {
-                List<OutboundSpec> specs = _profile.Outbounds.Count > 0
-                    ? _profile.Outbounds
-                    : new List<OutboundSpec> { _profile.Outbound };
+                List<OutboundSpec> specs = _profile.Outbounds;
                 if (specs.Count == 1)
                 {
                     _primary = OutboundSpec.CreateDialer(specs[0], _physical, _profile.DialTimeoutMs, _profile.WarpAddress);

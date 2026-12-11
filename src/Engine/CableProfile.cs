@@ -9,10 +9,7 @@ namespace Cable.Engine
     {
         public string Mode = "dpi";                 // warp | dpi
 
-        /// <summary>Where scoped connections go on the internet leg. Null keeps the mode default.</summary>
-        public OutboundSpec Outbound;
-
-        /// <summary>Several outbounds: tried in order, first success wins (a profile/subscription).</summary>
+        /// <summary>Outbounds are tried in order, first success wins (a profile or subscription).</summary>
         public List<OutboundSpec> Outbounds = new List<OutboundSpec>();
 
         public string AdapterName = "Cable";

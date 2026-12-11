@@ -21,6 +21,12 @@ import threading
 import uuid as uuidlib
 
 
+def resolve(host):
+    # getaddrinfo("localhost") costs seconds on some Windows boxes; the client still
+    # exercises the domain ATYP path, only the test server resolves it locally.
+    return "127.0.0.1" if host == "localhost" else host
+
+
 def relay(a, b):
     sockets = [a, b]
     try:
@@ -96,7 +102,7 @@ def socks5_loop(conn, cfg):
         return
     port = struct.unpack("!H", recv_exact(conn, 2))[0]
 
-    upstream = socket.create_connection((host, port), timeout=10)
+    upstream = socket.create_connection((resolve(host), port), timeout=10)
     conn.sendall(b"\x05\x00\x00\x01" + b"\x00" * 4 + b"\x00\x00")
     relay(conn, upstream)
     upstream.close()
@@ -130,7 +136,7 @@ def http_loop(conn, cfg):
             conn.sendall(b"HTTP/1.1 407 Proxy Authentication Required\r\n\r\n")
             return
 
-    upstream = socket.create_connection((host, int(port)), timeout=10)
+    upstream = socket.create_connection((resolve(host), int(port)), timeout=10)
     conn.sendall(b"HTTP/1.1 200 Connection established\r\n\r\n")
     relay(conn, upstream)
     upstream.close()
@@ -158,7 +164,7 @@ def vless_loop(conn, cfg):
     else:
         return
 
-    upstream = socket.create_connection((host, port), timeout=10)
+    upstream = socket.create_connection((resolve(host), port), timeout=10)
     conn.sendall(b"\x00\x00")  # version 0, no addons
     relay(conn, upstream)
     upstream.close()
