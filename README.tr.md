@@ -6,7 +6,7 @@ Türkçe | **[English](README.md)**
 NetCord'un birleşik halefi) içindeki sing-box'ın yerini alır; ama hiçbir uygulamaya bağımlı
 olmayan, kendi başına çalışan bir projedir.
 
-Sürüm **v1.0-C.E** · MIT · Windows 10 1809+ / 11 (x64) · .NET Framework 4.8 · SDK yok, NuGet yok,
+Sürüm **2.0.0-dev** · MIT · Windows 10 1809+ / 11 (x64) · .NET Framework 4.8 · SDK yok, NuGet yok,
 Python yok, kurulumda indirme yok.
 
 ```
@@ -101,6 +101,32 @@ kendi parçalayıcı dialer'ımızla. Motorun tıkanıklık denetimi yazmamasın
 Kapsam sırası: `allApps` → alan adı soneki → süreç imza adı → çalıştırılabilir yol öneki.
 NestOfNET'in `scope.json`'u doğrudan okunur (`allApps`, `processNames`, `domainSuffixes`,
 `pathRegexes`; regex'ler düz yol öneki olarak kullanılır).
+
+### Çıkışlar (outbound)
+
+Kapsam içi trafik varsayılan olarak modun çıkışından (`warp` veya `dpi`) gider. Bir profil bu
+bacak için başka bir çıkış adlandırabilir — yakalama tarafı, TCP sonlandırıcı ve kapsam kuralları
+değişmez:
+
+| URI | Ne yapar |
+|---|---|
+| `direct://` | fiziksel NIC, tünel yok |
+| `dpi://` | süreç içi TLS parçalayıcı |
+| `warp://` | Cloudflare WARP'a WireGuard |
+| `socks5://kullanıcı:şifre@host:1080` | SOCKS5; alan adı hedefini proxy çözer |
+| `http://kullanıcı:şifre@host:8080` | HTTP CONNECT, isteğe bağlı Basic kimlik |
+| `vless://uuid@host:443?security=tls&sni=example.com&insecure=1` | VLESS/TCP, isteğe bağlı TLS |
+
+```bat
+cable.exe --run --outbound "vless://...@sunucu:443?security=tls&sni=sunucu" --scope Discord.exe
+cable.exe --egress-test "socks5://127.0.0.1:1080" --target 127.0.0.1:9001
+```
+
+`--egress-test` tek bir çıkışı TUN, rota ve yönetici hakkı olmadan uçtan uca kanıtlar; CI matrisi
+SOCKS5 (adres, alan adı, kimlik), HTTP CONNECT (düz, kimlikli) ve VLESS (TCP, TLS) ile birlikte
+başarısız olması gereken iki durumu çalıştırır. Şifreler ve UUID'ler loglara ve duruma yazılmaz.
+REALITY ve WebSocket sessizce yorumlanmaz, açıkça reddedilir: yarım uygulama şifreli görünür ve
+şifreli olmaz.
 
 ## 5. Derleme
 

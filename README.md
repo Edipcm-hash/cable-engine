@@ -6,7 +6,7 @@
 inside [NestOfNET](https://github.com/Edipcm-hash/NestOfNET) (the successor of WarpCord and
 NetCord), but it is a standalone project with no dependency on any app.
 
-Version **v1.0-C.E** · MIT · Windows 10 1809+ / 11 (x64) · .NET Framework 4.8 · no SDK, no NuGet,
+Version **2.0.0-dev** · MIT · Windows 10 1809+ / 11 (x64) · .NET Framework 4.8 · no SDK, no NuGet,
 no Python, no downloads at install time.
 
 ```
@@ -102,6 +102,32 @@ congestion-control implementation.
 Scope rules, in order: `allApps` → domain suffix → process image name → executable path prefix.
 `scope.json` from NestOfNET is read as is (`allApps`, `processNames`, `domainSuffixes`,
 `pathRegexes`; the regexes are literal path prefixes).
+
+### Outbounds
+
+By default scoped traffic leaves through the mode (`warp` or `dpi`). A profile can name a
+different outbound for that leg — the capture side, the TCP terminator and the scope rules do
+not change:
+
+| URI | What it dials |
+|---|---|
+| `direct://` | the physical NIC, no tunnel |
+| `dpi://` | the in-process TLS fragmenter |
+| `warp://` | WireGuard to Cloudflare WARP |
+| `socks5://user:pass@host:1080` | SOCKS5; domain targets are resolved by the proxy |
+| `http://user:pass@host:8080` | HTTP CONNECT, optional Basic proxy auth |
+| `vless://uuid@host:443?security=tls&sni=example.com&insecure=1` | VLESS over TCP, optional TLS |
+
+```bat
+cable.exe --run --outbound "vless://...@server:443?security=tls&sni=server" --scope Discord.exe
+cable.exe --egress-test "socks5://127.0.0.1:1080" --target 127.0.0.1:9001
+```
+
+`--egress-test` proves one outbound end to end without TUN, routes or administrator rights; the
+CI matrix runs it for SOCKS5 (address, domain, auth), HTTP CONNECT (plain, auth) and VLESS
+(TCP, TLS), plus two cases that must fail. Passwords and UUIDs never appear in logs or status.
+REALITY and WebSocket are refused loudly instead of approximated: half an implementation would
+look encrypted and not be.
 
 ## 5. Build
 
