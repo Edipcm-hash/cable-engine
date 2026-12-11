@@ -142,8 +142,8 @@ cable.exe --run --scope Discord.exe --ipv6 block     :: yakala + reddet, sızın
 cable.exe --run --scope Discord.exe --ipv6 tunnel    :: v6 TCP/UDP tünelden
 ```
 
-`--status` blok modunda `v6Rejected`, tünel modunda `v6Tunneled` gösterir. WARP modunda iç v6
-henüz yok: akış reddedilir, sızdırılmaz.
+`--status` blok modunda `v6Rejected`, tünel modunda `v6Tunneled` gösterir. WARP, hesapta v6 adresi varsa v6 taşır; yoksa akış
+reddedilir, sızdırılmaz.
 
 ### Fail-closed
 

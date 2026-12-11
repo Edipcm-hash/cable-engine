@@ -143,8 +143,8 @@ cable.exe --run --scope Discord.exe --ipv6 block     :: capture + refuse, no lea
 cable.exe --run --scope Discord.exe --ipv6 tunnel    :: v6 TCP/UDP through the tunnel
 ```
 
-`--status` shows `v6Rejected` in block mode and `v6Tunneled` in tunnel mode. WARP mode has no
-inner v6 yet: those flows are refused, never leaked.
+`--status` shows `v6Rejected` in block mode and `v6Tunneled` in tunnel mode. WARP carries v6
+when the account holds a v6 address; without one those flows are refused, never leaked.
 
 ### Fail-closed
 
