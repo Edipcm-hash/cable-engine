@@ -205,8 +205,10 @@ Aşağıdakilerin tamamı Windows 11 25H2, x64 ve bir Türk ISP hattında ölç�
 
 ## 8. Sınırlar ve yol haritası
 
-- **Tünel şimdilik yalnız IPv4**; IPv6 henüz tünellenmiyor. `block` modunda yakalanıp
-  reddediliyor (hızlı başarısız, sızıntı yok); tam v6 tünellemesi sıradaki özellik.
+- **IPv6** yakalanır ve ya reddedilir (`--ipv6 block`, güvenli varsayılan duruş) ya da
+  tünellenir (`--ipv6 tunnel`, doğrudan/parçalayıcı çıkışta TCP ve UDP). İki boşluk kaldı:
+  **WARP modunda iç v6 yok** (akış reddedilir, sızdırılmaz) ve çıkış yolu bu hatta IPv6
+  olmadığı için loopback/sentetik paketlerle kanıtlandı.
 - **WARP modu geliştirme hattında canlı doğrulanamadı**: 12 uç/port (2408/500/1701/4500)
   kombinasyonunun tamamı sıfır paket döndürdü. WireGuard çekirdeği bağımsız bir eşle doğrulandı;
   WARP yolu Cloudflare'ın yanıt verdiği bir hat gerektiriyor.

@@ -206,8 +206,10 @@ Everything below was measured on Windows 11 25H2, x64, on a Turkish ISP line.
 
 ## 8. Limits and roadmap
 
-- **IPv4 only in the tunnel** for now. IPv6 is not tunnelled yet: in `block` mode it is
-  captured and refused (fail fast, no leak); full v6 tunnelling is the next feature.
+- **IPv6** is captured and either refused (`--ipv6 block`, the safe default posture) or
+  tunnelled (`--ipv6 tunnel`, TCP and UDP over the direct/fragmenting egress). Two gaps
+  remain: **WARP mode has no inner v6** yet (the flow is refused, never leaked), and the
+  egress path was proved on loopback/synthetic packets because this line has no IPv6.
 - **WARP mode could not be verified live** on the development line: all 12 endpoint/port pairs
   (2408/500/1701/4500) returned zero datagrams. The WireGuard core is verified against an
   independent peer; the WARP path needs a line where Cloudflare answers.
