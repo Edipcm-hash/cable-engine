@@ -19,7 +19,7 @@ Build once:
 
 ```bat
 build.ps1                 :: dist\cable.exe
-build.ps1 -Selftest       :: build + 69 vector checks
+build.ps1 -Selftest       :: build + 76 vector checks
 ```
 
 The binary is self-contained: `dist\cable.exe` plus `wintun.dll` is the whole product.
@@ -169,7 +169,9 @@ cable.exe --status | findstr v6
 ```
 
 - `v6Rejected` grows in block mode, `v6Tunneled` in tunnel mode.
-- WARP mode has no inner v6 yet: those flows are refused, never leaked.
+- WARP mode carries v6 when the account holds a v6 address (`addressV6`); without one those
+  flows are refused, never leaked. WARP was not reachable from the development line, so that
+  half is proved synthetically (`--selftest`, "warp6" checks).
 - Tunnel mode needs a v6-capable line to complete the egress; the local half is
   proved by `--selftest` and `test\ipv6.ps1`.
 

@@ -18,7 +18,7 @@ Bir kez derle:
 
 ```bat
 build.ps1                 :: dist\cable.exe
-build.ps1 -Selftest       :: derle + 69 vektör testi
+build.ps1 -Selftest       :: derle + 76 vektör testi
 ```
 
 Ürün `dist\cable.exe` + `wintun.dll` ikilisinden oluşur; başka bağımlılığı yoktur.
@@ -165,7 +165,9 @@ cable.exe --status | findstr v6
 ```
 
 - Blok modunda `v6Rejected`, tünel modunda `v6Tunneled` artar.
-- WARP modunda iç v6 henüz yok: akış reddedilir, sızdırılmaz.
+- WARP, hesapta v6 adresi (`addressV6`) varsa v6 taşır; yoksa o akış reddedilir, sızdırılmaz.
+  Geliştirme hattında WARP'a ulaşılamadığı için bu yarı sentetik olarak kanıtlandı
+  (`--selftest`, "warp6" kontrolleri).
 - Tünel modu dışarı çıkmak için v6 taşıyan bir hat ister; yerel yarı `--selftest` ve
   `test\ipv6.ps1` ile kanıtlanır.
 

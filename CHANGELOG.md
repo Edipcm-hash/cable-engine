@@ -12,6 +12,17 @@
 - **Kanıt:** `test\egress.ps1` **12/12** — ölü ilk uç + çalışan yedek, hepsi ölü (ret),
   dosyadan zincir dahil.
 
+### WARP içinde IPv6
+
+- Hesap dosyasındaki `addressV6` artık kullanılıyor: TUN adaptörüne yakalama adresinin yanına
+  WARP v6 adresi eklenir, dialer v6 hedefler için bu adrese bağlanır, relay v6 akışını bu adrese
+  yazar ve yanıtı port eşlemesiyle uygulamaya döndürür; bu adresten gelen paketler uygulama
+  trafiği sanılmadan WireGuard'a verilir.
+- Hesapta v6 adresi yoksa akış reddedilir, sızdırılmaz.
+- WARP bu hatta erişilemediği için kanıt sentetik: `--selftest` içinde 7 "warp6" kontrolü
+  (kaynak yeniden yazımı, port eşlemesi, yük, iki yön checksum) → **76/76**. Kabul matrisi
+  10/10 ve sızıntı matrisi 10/10 değişmedi.
+
 ### IPv6 tünel modu (TCP + UDP)
 
 - `--ipv6 tunnel`: v6 TCP sonlandırıcıya, v6 UDP relay'e gider; blok modunda reddedilir.

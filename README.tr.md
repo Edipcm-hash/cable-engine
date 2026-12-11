@@ -40,7 +40,7 @@ geçer, geri kalan her şey normal hatta ve gerçek IP'sinde kalır.
 - **Kendi sunucun.** SOCKS5, HTTP CONNECT ve VLESS (TCP/TLS); yedek zinciri ve profil dosyası
   (ya da base64 abonelik bloğu) ile birden çok sunucu.
 - **Sızıntısız IPv6.** `--ipv6 block` v6'yı yakalar, RST/ICMPv6 ile reddeder; `--ipv6 tunnel`
-  v6 TCP ve UDP'yi tünelden taşır.
+  v6 TCP ve UDP'yi tünelden taşır — hesapta v6 adresi varsa WARP içinde de.
 - **Fail-closed.** `--fail-closed` kapsam içi her programı fiziksel arayüzde bloklar; motor
   çökse bile uygulama gerçek hatta dönemez.
 - **Zehirlenemeyen DNS.** UDP/53 kaçırılır, **tünelin içinden** DoH ile çözülür, TTL önbelleği
@@ -53,7 +53,7 @@ geçer, geri kalan her şey normal hatta ve gerçek IP'sinde kalır.
 
 ```bat
 build.ps1                 :: dist\cable.exe
-build.ps1 -Selftest       :: derle + 69 vektör testi
+build.ps1 -Selftest       :: derle + 76 vektör testi
 ```
 
 `wintun.dll` dosyasını `cable.exe` yanına koy (veya `--wintun <yol>` ver), sonra yönetici olarak:
@@ -174,7 +174,7 @@ Aşağıdakilerin tamamı Windows 11, x64 ve bir Türk ISP hattında ölçüldü
 
 | Kontrol | Sonuç |
 |---|---|
-| `--selftest` | **69/69** — RFC 7693/8439/7748 vektörleri, Noise loopback, TLS bölme şekli, DNS tel formatı, TCP durum makinesi, IPv6 TCP/UDP |
+| `--selftest` | **76/76** — RFC 7693/8439/7748 vektörleri, Noise loopback, TLS bölme şekli, DNS tel formatı, TCP durum makinesi, IPv6 TCP/UDP |
 | Egress matrisi (`test\egress.ps1`) | **12/12** — SOCKS5 (adres/alan adı/kimlik), HTTP (düz/kimlik), VLESS (TCP/TLS), zincir yedekleme, dosya içe aktarma, iki negatif durum |
 | IPv6 tüneli (`test\ipv6.ps1`) | **7/7** — yakalama rotaları, paketlerin yığına gelmesi, hızlı ret, v4 bozulmadı |
 | Sızıntı matrisi (`test\leaks.ps1`) | **10/10** — v6 engellendi, DNS zehirleme atlatıldı, artık rota yok |
@@ -190,7 +190,7 @@ Aşağıdakilerin tamamı Windows 11, x64 ve bir Türk ISP hattında ölçüldü
 
 ```bat
 build.ps1                 :: dist\cable.exe
-build.ps1 -Selftest       :: 69 vektör testi
+build.ps1 -Selftest       :: 76 vektör testi
 build.ps1 -Bench          :: AEAD hızı
 ```
 
@@ -206,8 +206,8 @@ powershell -ExecutionPolicy Bypass -File test\acceptance.ps1 :: yönetici + canl
 
 - **WARP modu geliştirme hattında canlı doğrulanamadı**: 12 uç/port kombinasyonu sıfır paket
   döndürdü. WireGuard çekirdeği bağımsız bir eşle doğrulandı.
-- **IPv6** bloklanır ya da tünellenir (TCP + UDP), ama **WARP içinde değil**; v6 çıkış yolu bu
-  hatta IPv6 olmadığı için loopback/sentetik paketlerle kanıtlandı.
+- **IPv6** bloklanır ya da tünellenir (TCP + UDP); hesapta v6 adresi varsa WARP içinde de.
+  WARP v6 yarısı sentetik kanıtlandı: bu hatta ne WARP ne IPv6 var.
 - **REALITY, WebSocket ve Hysteria2** yok; sessizce taklit edilmez, reddedilir.
 - Tek eş, gelen bağlantı yok, siteler arası roaming yok.
 - Windows'a özgü: wintun + `IP_UNICAST_IF` tasarımın parçası.

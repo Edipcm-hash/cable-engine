@@ -40,7 +40,8 @@ through the tunnel, everything else keeps the normal route and the real IP.
 - **Bring your own server.** SOCKS5, HTTP CONNECT and VLESS over TCP/TLS, with a failover
   chain and a profile file (or a base64 subscription blob) to keep several servers.
 - **IPv6 without a leak.** `--ipv6 block` captures v6 and answers with a RST/ICMPv6 refusal;
-  `--ipv6 tunnel` carries v6 TCP and UDP through the tunnel.
+  `--ipv6 tunnel` carries v6 TCP and UDP through the tunnel, including inside WARP when the
+  account holds a v6 address.
 - **Fail-closed.** `--fail-closed` blocks each scoped program on the physical interface, so a
   crash leaves it unable to fall back to the real line.
 - **DNS that cannot be poisoned.** UDP/53 is intercepted, resolved over DoH *through the
@@ -53,7 +54,7 @@ through the tunnel, everything else keeps the normal route and the real IP.
 
 ```bat
 build.ps1                 :: dist\cable.exe
-build.ps1 -Selftest       :: build + 69 vector checks
+build.ps1 -Selftest       :: build + 76 vector checks
 ```
 
 Put `wintun.dll` next to `cable.exe` (or pass `--wintun <path>`), then run as administrator:
@@ -175,7 +176,7 @@ Everything below was measured on Windows 11, x64, on a Turkish ISP line.
 
 | Check | Result |
 |---|---|
-| `--selftest` | **69/69** — RFC 7693/8439/7748 vectors, Noise loopback, TLS split shape, DNS wire, TCP state machine, IPv6 TCP/UDP |
+| `--selftest` | **76/76** — RFC 7693/8439/7748 vectors, Noise loopback, TLS split shape, DNS wire, TCP state machine, IPv6 TCP/UDP, WARP v6 mapping |
 | Egress matrix (`test\egress.ps1`) | **12/12** — SOCKS5 (address/domain/auth), HTTP (plain/auth), VLESS (TCP/TLS), chain failover, file import, two negative cases |
 | IPv6 tunnel (`test\ipv6.ps1`) | **7/7** — capture routes, packets reaching the stack, fast refusal, v4 intact |
 | Leak matrix (`test\leaks.ps1`) | **10/10** — v6 blocked, DNS poisoning bypassed, no routes left |
@@ -191,7 +192,7 @@ The C# compiler that ships with .NET Framework 4.x is enough:
 
 ```bat
 build.ps1                 :: dist\cable.exe
-build.ps1 -Selftest       :: 69 vector checks
+build.ps1 -Selftest       :: 76 vector checks
 build.ps1 -Bench          :: AEAD throughput
 ```
 
@@ -207,8 +208,8 @@ powershell -ExecutionPolicy Bypass -File test\acceptance.ps1 :: admin + live lin
 
 - **WARP mode could not be verified live** on the development line: all 12 endpoint/port pairs
   returned zero datagrams. The WireGuard core is verified against an independent peer.
-- **IPv6** is blocked or tunnelled (TCP + UDP) but **not inside WARP** yet, and the v6 egress
-  path was proved on loopback/synthetic packets because this line has no IPv6.
+- **IPv6** is blocked or tunnelled (TCP + UDP), including inside WARP when the account has a
+  v6 address. The WARP v6 half is proved synthetically: this line has neither WARP nor IPv6.
 - **REALITY, WebSocket and Hysteria2** are not implemented; they are refused, not faked.
 - One peer, no inbound connections, no cross-site roaming.
 - Windows only: wintun + `IP_UNICAST_IF` are part of the design.

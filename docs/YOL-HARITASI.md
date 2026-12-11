@@ -4,11 +4,10 @@
 **Baz alınan kod:** `Edipcm-hash/cable-engine` @ `ffe228f` (30 Kas 2026) · `NestOfNET` @ `f9c76c5` (vendor kopya, 3–4 Ara 2026)
 **Yerinde ölçüm (bu belge yazılırken):** `cable.exe --selftest` → **51/51**, AEAD **120.6 MB/s**; `dist\cable.exe` **158.208 B**.
 
-> **Durum — 2026-12-11, v2.0.0 etiketi atıldı.** S0 (tek kaynak + CI + sürüm), F1'in
-> fail-closed ve v6-sızıntı kısmı, F4 (outbound soyutlaması, SOCKS5/HTTP/VLESS, zincir,
-> dosya/abonelik içe aktarma) bitti. F2 (IPv6) TCP ve UDP tünel moduyla büyük ölçüde bitti;
-> **WARP içi v6** ve gerçek v6 hat doğrulaması açık. F3 (WARP canlı kanıtı) hat kısıtı
-> yüzünden açık. Kanıt: selftest 69/69, egress 12/12, IPv6 7/7, sızıntı 10/10, kill switch 7/7.
+> **Durum — 2026-12-11, v2.0.0.** S0 (tek kaynak + CI + sürüm), F1 (fail-closed, v6 sızıntısı),
+> F2 (IPv6: blok, TCP+UDP tünel, WARP içi v6) ve F4 (outbound soyutlaması, SOCKS5/HTTP/VLESS,
+> zincir, dosya/abonelik içe aktarma) bitti. F3 (WARP canlı kanıtı) hat kısıtı yüzünden açık.
+> Kanıt: selftest 76/76, egress 12/12, IPv6 7/7, sızıntı 10/10, kill switch 7/7, kabul 10/10.
 
 ---
 
