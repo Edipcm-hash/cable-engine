@@ -17,6 +17,19 @@
   süreç `kill -9` ile öldürüldükten sonra kural durdu ve curl gerçek hatta çıkamadı (000),
   temizlikten sonra internet geri geldi — **7/7**.
 
+### IPv6 tünel modu (TCP)
+
+- `--ipv6 tunnel`: yakalanan v6 paketleri reddedilmek yerine TCP sonlandırıcıya verilir.
+  TcpWire artık iki aileyi de kurar/ayrıştırır: 40 baytlık başlık, v6 sözde başlığı üzerinden
+  checksum, MSS 1220. `TcpStack` yerel v6 yakalama adresini de tanır.
+- Dialer'lar adres ailesine göre soket kurar; fiziksel arayüze `IPV6_UNICAST_IF` ile sabitlenir.
+  WARP modunda v6 henüz yok ve bunu sessizce sızdırmak yerine açık hata döndürür.
+- v6 UDP bu sürümde **düşürülür** (sızdırılmaz); QUIC/v6 ses yolu bir sonraki adım.
+- `/v1/status`: `v6Tunneled` sayacı; blok modunda `v6Rejected` artmaya devam eder.
+- **Kanıt:** `--selftest` 64/64 (5 yeni v6 TCP vektörü: SYN→SYN-ACK, yön, checksum, MSS 1220,
+  uygulama verisinin egress'e gitmesi) ve `test\ipv6.ps1` **7/7** (rotalar, 88 v6 paketi yığına
+  geldi, 0 red, uygulama 2 sn'de düştü, v4 tüneli bozulmadı, kapanışta 0 rota).
+
 ### IPv6: yakala ve reddet'
 
 - `--ipv6 block`: TUN adaptörüne `fd00:cab1:e::1/126` yakalama adresi ile `::/1` ve `8000::/1`

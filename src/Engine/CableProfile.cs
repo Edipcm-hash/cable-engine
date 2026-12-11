@@ -65,6 +65,7 @@ namespace Cable.Engine
         public long PacketsIn;
         public long PacketsOut;
         public long V6Rejected;
+        public long V6Tunneled;
         public bool FailClosed;
         public int BlockedPrograms;
         public int LatencyMs = -1;

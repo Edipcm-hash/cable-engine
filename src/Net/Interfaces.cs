@@ -100,6 +100,14 @@ namespace Cable.Net
             return 0;
         }
 
+        /// <summary>IPv6 has its own level and option number for the same idea.</summary>
+        public static void BindToInterfaceV6(Socket socket, int interfaceIndex)
+        {
+            byte[] raw = BitConverter.GetBytes(interfaceIndex);
+            Array.Reverse(raw);
+            socket.SetSocketOption(SocketOptionLevel.IPv6, (SocketOptionName)31, raw);
+        }
+
         /// <summary>Pins a socket to one interface (Windows IP_UNICAST_IF, network byte order).</summary>
         public static void BindToInterface(Socket socket, int interfaceIndex)
         {

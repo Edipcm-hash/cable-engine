@@ -81,6 +81,8 @@ namespace Cable.Tcp
             _remoteAddress = remoteAddress;
             _localBytes = localAddress.GetAddressBytes();
             _remoteBytes = remoteAddress.GetAddressBytes();
+            // IPv6 drops the MSS by 20 bytes: the header is twice the size and the floor is 1280.
+            _mss = _localBytes.Length == 16 ? 1220 : 1240;
             _localPort = localPort;
             _remotePort = remotePort;
             _dialer = dialer;

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Net;
 using System.Threading;
 using Cable.Net;
+using System.Net.Sockets;
 
 namespace Cable.Tcp
 {
@@ -21,6 +22,7 @@ namespace Cable.Tcp
         private readonly object _gate = new object();
         private readonly Dictionary<string, TcpConnection> _connections = new Dictionary<string, TcpConnection>(StringComparer.Ordinal);
         private readonly IPAddress _localAddress;
+        private readonly IPAddress _localV6;
         private readonly ITcpRouter _router;
         private readonly Action<byte[]> _send;
 
@@ -29,8 +31,14 @@ namespace Cable.Tcp
         public long ConnectionsOpened;
 
         public TcpStack(IPAddress localAddress, ITcpRouter router, Action<byte[]> send)
+            : this(localAddress, null, router, send)
+        {
+        }
+
+        public TcpStack(IPAddress localAddress, IPAddress localV6, ITcpRouter router, Action<byte[]> send)
         {
             _localAddress = localAddress;
+            _localV6 = localV6;
             _router = router;
             _send = send;
         }
@@ -41,8 +49,9 @@ namespace Cable.Tcp
         {
             TcpSegment segment;
             if (!TcpWire.TryParse(packet, length, out segment)) return;
-            // The TUN hands us packets the host SENT: source is our adapter address.
-            if (!segment.Source.Equals(_localAddress)) return;
+            // The TUN hands us packets the host SENT: source is one of our adapter addresses.
+            bool isV6 = segment.Source.AddressFamily == AddressFamily.InterNetworkV6;
+            if (!segment.Source.Equals(_localAddress) && !(isV6 && _localV6 != null && segment.Source.Equals(_localV6))) return;
 
             string key = segment.Destination + ":" + segment.DestinationPort + ":" + segment.SourcePort;
             TcpConnection connection = null;
@@ -62,7 +71,8 @@ namespace Cable.Tcp
                     SendResetFor(segment);
                     return;
                 }
-                connection = new TcpConnection(this, _localAddress, segment.Destination,
+                IPAddress local = isV6 && _localV6 != null ? _localV6 : _localAddress;
+                connection = new TcpConnection(this, local, segment.Destination,
                     segment.SourcePort, segment.DestinationPort, dialer, host);
                 lock (_gate) { _connections[key] = connection; }
                 Interlocked.Increment(ref ConnectionsOpened);

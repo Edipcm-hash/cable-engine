@@ -56,6 +56,10 @@ namespace Cable.Tcp
         public static byte[] Build(byte[] sourceBytes, byte[] destinationBytes, int sourcePort, int destinationPort,
             uint sequence, uint acknowledgement, byte flags, ushort window, byte[] options, byte[] payload, int payloadLength)
         {
+            if (sourceBytes.Length == 16)
+                return BuildV6(sourceBytes, destinationBytes, sourcePort, destinationPort,
+                    sequence, acknowledgement, flags, window, options, payload, payloadLength);
+
             int tcpHeaderLength = 20 + (options == null ? 0 : options.Length);
             int total = 20 + tcpHeaderLength + payloadLength;
             byte[] packet = new byte[total];
@@ -85,8 +89,41 @@ namespace Cable.Tcp
             if (payloadLength > 0 && payload != null)
                 Buffer.BlockCopy(payload, 0, packet, tcp + tcpHeaderLength, payloadLength);
 
-            ushort checksum = TcpChecksum(sourceBytes, destinationBytes, packet, tcp, tcpHeaderLength + payloadLength);
+            ushort checksum = UpperChecksum(sourceBytes, destinationBytes, packet, tcp, tcpHeaderLength + payloadLength);
             Ipv4.Store16(packet, tcp + 16, checksum);
+            return packet;
+        }
+
+        private static byte[] BuildV6(byte[] sourceBytes, byte[] destinationBytes, int sourcePort, int destinationPort,
+            uint sequence, uint acknowledgement, byte flags, ushort window, byte[] options, byte[] payload, int payloadLength)
+        {
+            int tcpHeaderLength = 20 + (options == null ? 0 : options.Length);
+            int tcpLength = tcpHeaderLength + payloadLength;
+            int total = 40 + tcpLength;
+            byte[] packet = new byte[total];
+
+            packet[0] = 0x60;
+            packet[4] = (byte)(tcpLength >> 8);
+            packet[5] = (byte)tcpLength;
+            packet[6] = Ipv4.ProtocolTcp;
+            packet[7] = 64;
+            Buffer.BlockCopy(sourceBytes, 0, packet, 8, 16);
+            Buffer.BlockCopy(destinationBytes, 0, packet, 24, 16);
+
+            int tcp = 40;
+            Ipv4.Store16(packet, tcp, (ushort)sourcePort);
+            Ipv4.Store16(packet, tcp + 2, (ushort)destinationPort);
+            Store32(packet, tcp + 4, sequence);
+            Store32(packet, tcp + 8, acknowledgement);
+            packet[tcp + 12] = (byte)((tcpHeaderLength / 4) << 4);
+            packet[tcp + 13] = flags;
+            Ipv4.Store16(packet, tcp + 14, window);
+            if (options != null && options.Length > 0)
+                Buffer.BlockCopy(options, 0, packet, tcp + 20, options.Length);
+            if (payloadLength > 0 && payload != null)
+                Buffer.BlockCopy(payload, 0, packet, tcp + tcpHeaderLength, payloadLength);
+
+            Ipv4.Store16(packet, tcp + 16, UpperChecksum(sourceBytes, destinationBytes, packet, tcp, tcpLength));
             return packet;
         }
 
@@ -106,7 +143,7 @@ namespace Cable.Tcp
         {
             segment = null;
             IpPacket ip;
-            if (!Ipv4.TryParse(packet, length, out ip)) return false;
+            if (!Ipv4.TryParse(packet, length, out ip) && !Ipv6.TryParse(packet, length, out ip)) return false;
             if (ip.Protocol != Ipv4.ProtocolTcp) return false;
             if (ip.IsFragment) return false;
             int offset = ip.PayloadOffset;
@@ -155,19 +192,33 @@ namespace Cable.Tcp
             return true;
         }
 
-        private static ushort TcpChecksum(byte[] source, byte[] destination, byte[] packet, int tcpOffset, int tcpLength)
+        /// <summary>TCP checksum over the IPv4 or IPv6 pseudo header, chosen by address length.</summary>
+        private static ushort UpperChecksum(byte[] source, byte[] destination, byte[] packet, int tcpOffset, int tcpLength)
         {
             int sum = 0;
-            sum += (source[0] << 8) + source[1];
-            sum += (source[2] << 8) + source[3];
-            sum += (destination[0] << 8) + destination[1];
-            sum += (destination[2] << 8) + destination[3];
-            sum += Ipv4.ProtocolTcp;
-            sum += tcpLength;
+            if (source.Length == 16)
+            {
+                for (int i = 0; i < 16; i += 2)
+                {
+                    sum += (source[i] << 8) | source[i + 1];
+                    sum += (destination[i] << 8) | destination[i + 1];
+                }
+                sum += (tcpLength >> 16) + (tcpLength & 0xFFFF);
+                sum += Ipv4.ProtocolTcp;
+            }
+            else
+            {
+                sum += (source[0] << 8) + source[1];
+                sum += (source[2] << 8) + source[3];
+                sum += (destination[0] << 8) + destination[1];
+                sum += (destination[2] << 8) + destination[3];
+                sum += Ipv4.ProtocolTcp;
+                sum += tcpLength;
+            }
             int end = tcpOffset + tcpLength;
-            int i = tcpOffset;
-            for (; i + 1 < end; i += 2) sum += (packet[i] << 8) | packet[i + 1];
-            if (i < end) sum += packet[i] << 8;
+            int i2 = tcpOffset;
+            for (; i2 + 1 < end; i2 += 2) sum += (packet[i2] << 8) | packet[i2 + 1];
+            if (i2 < end) sum += packet[i2] << 8;
             while ((sum >> 16) != 0) sum = (sum & 0xFFFF) + (sum >> 16);
             return (ushort)~sum;
         }

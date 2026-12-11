@@ -26,13 +26,22 @@ namespace Cable.Net
 
         public void Connect(IPAddress remote, int port, string host, DialCallback done)
         {
-            var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+            bool v6 = remote.AddressFamily == AddressFamily.InterNetworkV6;
+            var socket = new Socket(remote.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
             try
             {
                 if (_physical != null)
                 {
-                    Interfaces.BindToInterface(socket, _physical.Index);
-                    socket.Bind(new IPEndPoint(_physical.Address, 0));
+                    if (v6)
+                    {
+                        Interfaces.BindToInterfaceV6(socket, _physical.Index);
+                        socket.Bind(new IPEndPoint(IPAddress.IPv6Any, 0));
+                    }
+                    else
+                    {
+                        Interfaces.BindToInterface(socket, _physical.Index);
+                        socket.Bind(new IPEndPoint(_physical.Address, 0));
+                    }
                 }
                 var endpoint = new IPEndPoint(remote, port);
                 IAsyncResult result = socket.BeginConnect(endpoint, null, null);
@@ -86,14 +95,23 @@ namespace Cable.Net
 
         public void Connect(IPAddress remote, int port, string host, DialCallback done)
         {
-            var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+            bool v6 = remote.AddressFamily == AddressFamily.InterNetworkV6;
+            var socket = new Socket(remote.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
             try
             {
                 socket.NoDelay = true;
                 if (_physical != null)
                 {
-                    Interfaces.BindToInterface(socket, _physical.Index);
-                    socket.Bind(new IPEndPoint(_physical.Address, 0));
+                    if (v6)
+                    {
+                        Interfaces.BindToInterfaceV6(socket, _physical.Index);
+                        socket.Bind(new IPEndPoint(IPAddress.IPv6Any, 0));
+                    }
+                    else
+                    {
+                        Interfaces.BindToInterface(socket, _physical.Index);
+                        socket.Bind(new IPEndPoint(_physical.Address, 0));
+                    }
                 }
                 IAsyncResult result = socket.BeginConnect(new IPEndPoint(remote, port), null, null);
                 if (!result.AsyncWaitHandle.WaitOne(_timeoutMs))
@@ -202,6 +220,13 @@ namespace Cable.Net
 
         public void Connect(IPAddress remote, int port, string host, DialCallback done)
         {
+            if (remote.AddressFamily == AddressFamily.InterNetworkV6)
+            {
+                // WARP's inner v6 needs its own address and allowed-ips handling; until then the
+                // tunnel must say so instead of silently leaking the v6 flow to the real line.
+                done(null, "warp modunda IPv6 henüz desteklenmiyor");
+                return;
+            }
             var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
             try
             {

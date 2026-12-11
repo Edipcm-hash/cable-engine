@@ -353,6 +353,7 @@ namespace Cable.Host
             json.Append("\"packetsIn\":").Append(status.PacketsIn).Append(",");
             json.Append("\"packetsOut\":").Append(status.PacketsOut).Append(",");
             json.Append("\"v6Rejected\":").Append(status.V6Rejected).Append(",");
+            json.Append("\"v6Tunneled\":").Append(status.V6Tunneled).Append(",");
             json.Append("\"failClosed\":").Append(status.FailClosed ? "true" : "false").Append(",");
             json.Append("\"blockedPrograms\":").Append(status.BlockedPrograms).Append(",");
             json.Append("\"bytesUp\":").Append(status.BytesUp).Append(",");

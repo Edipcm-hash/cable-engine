@@ -125,6 +125,56 @@ namespace Cable.Tcp
             TcpSegment reset = Last();
             check("tcp: dial hatası -> ACK'li RST",
                 reset != null && reset.IsRst && reset.IsAck && reset.AckNumber == 2001, null);
+
+            // ---- IPv6: same state machine over the 40 byte header and the v6 pseudo header ----
+            var local6 = IPAddress.Parse("fd00:cab1:e::1");
+            var remote6 = IPAddress.Parse("2001:db8::2");
+            var outgoing6 = new List<byte[]>();
+            var dialer6 = new FakeDialer();
+            var stack6 = new TcpStack(local6, new FakeRouter { Dialer = dialer6 },
+                delegate(byte[] packet) { lock (outgoing6) outgoing6.Add(packet); });
+
+            byte[] syn6 = TcpWire.Build(local6, LocalPort, remote6, RemotePort, 1000, 0, TcpFlags.Syn, 64240,
+                TcpWire.SynOptions(1440, 7, true), null, 0);
+            stack6.HandlePacket(syn6, syn6.Length);
+
+            byte[] synAck6 = null;
+            lock (outgoing6) { if (outgoing6.Count > 0) synAck6 = outgoing6[outgoing6.Count - 1]; }
+            TcpSegment seg6 = null;
+            bool parsed6 = synAck6 != null && TcpWire.TryParse(synAck6, synAck6.Length, out seg6);
+            check("tcp6: SYN -> SYN-ACK", parsed6 && seg6.IsSyn && seg6.IsAck && seg6.AckNumber == 1001, null);
+            check("tcp6: yön ve adresler",
+                parsed6 && seg6.Source.Equals(remote6) && seg6.Destination.Equals(local6), null);
+            check("tcp6: checksum geçerli", synAck6 != null && V6ChecksumOk(synAck6), null);
+            check("tcp6: MSS 1220", parsed6 && seg6.Mss == 1220, null);
+
+            byte[] data6 = TcpWire.Build(local6, LocalPort, remote6, RemotePort, 1001, seg6 == null ? 0 : seg6.Seq + 1,
+                (byte)(TcpFlags.Ack | TcpFlags.Psh), 64240, null,
+                Encoding.ASCII.GetBytes("v6"), 2);
+            stack6.HandlePacket(data6, data6.Length);
+            check("tcp6: uygulama verisi egress'e gitti", dialer6.Egress.Text() == "v6", dialer6.Egress.Text());
+        }
+
+        private static bool V6ChecksumOk(byte[] packet)
+        {
+            int offset = 40;
+            int length = packet.Length - offset;
+            long sum = 0;
+            for (int i = 0; i < 16; i += 2)
+            {
+                sum += (packet[8 + i] << 8) | packet[9 + i];
+                sum += (packet[24 + i] << 8) | packet[25 + i];
+            }
+            sum += length;
+            sum += 6;
+            for (int i = 0; i < length; i += 2)
+            {
+                int high = packet[offset + i];
+                int low = i + 1 < length ? packet[offset + i + 1] : 0;
+                sum += (high << 8) | low;
+            }
+            while ((sum >> 16) != 0) sum = (sum & 0xFFFF) + (sum >> 16);
+            return (sum & 0xFFFF) == 0xFFFF;
         }
 
         private bool HasFin()

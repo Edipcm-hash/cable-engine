@@ -41,6 +41,7 @@ namespace Cable.Engine
         private KillSwitch _killSwitch;
         private long _wgPackets;
         private long _v6Rejected;
+        private long _v6Tunneled;
         private bool _routesInstalled;
 
 
@@ -115,7 +116,7 @@ namespace Cable.Engine
                 throw new InvalidOperationException("tünel adresi bağlanamadı (DAD?)");
             _routesInstalled = true;
 
-            if (_profile.IpV6 == "block")
+            if (_profile.IpV6 == "block" || _profile.IpV6 == "tunnel")
             {
                 string v6Error;
                 bool v6 = FastConfig.ConfigureV6(tunnelIndex, _profile.V6CaptureAddress, _profile.V6Prefix, _profile.Mtu, out v6Error);
@@ -174,7 +175,9 @@ namespace Cable.Engine
                 delegate(byte[] packet) { TunDevice tun = _tun; if (tun != null) tun.Send(packet, packet.Length); },
                 delegate(byte[] packet, int length) { WireGuardTunnel wg = _wireGuard; if (wg != null) wg.Send(packet, length); },
                 _dns);
-            _stack = new TcpStack(_profile.TunnelAddress, new ScopeRouter(this), delegate(byte[] packet) { _tun.Send(packet, packet.Length); });
+            IPAddress v6Capture = null;
+            if (_profile.IpV6 == "tunnel") IPAddress.TryParse(_profile.V6CaptureAddress, out v6Capture);
+            _stack = new TcpStack(_profile.TunnelAddress, v6Capture, new ScopeRouter(this), delegate(byte[] packet) { _tun.Send(packet, packet.Length); });
             _stack.LogSink = Log;
 
             _running = true;
@@ -266,6 +269,19 @@ namespace Cable.Engine
                     byte[] refuse = Ipv6.BuildReject(packet, length);
                     TunDevice tun = _tun;
                     if (refuse != null && tun != null) tun.Send(refuse, refuse.Length);
+                    return;
+                }
+                if (_profile.IpV6 == "tunnel")
+                {
+                    IpPacket v6;
+                    if (!Ipv6.TryParse(packet, length, out v6)) return;
+                    Interlocked.Increment(ref _v6Tunneled);
+                    if (v6.Protocol == Ipv4.ProtocolTcp)
+                    {
+                        TcpStack v6Stack = _stack;
+                        if (v6Stack != null) v6Stack.HandlePacket(packet, length);
+                    }
+                    // UDP over IPv6 needs its own relay path; until then it is dropped, not leaked.
                 }
                 return;
             }
@@ -349,6 +365,7 @@ namespace Cable.Engine
                     _status.PacketsOut = tun.PacketsOut;
                 }
                 _status.V6Rejected = Interlocked.Read(ref _v6Rejected);
+                _status.V6Tunneled = Interlocked.Read(ref _v6Tunneled);
                 _status.FailClosed = _profile.FailClosed;
                 _status.BlockedPrograms = _killSwitch == null ? 0 : _killSwitch.Installed;
                 if (_wireGuard != null)
