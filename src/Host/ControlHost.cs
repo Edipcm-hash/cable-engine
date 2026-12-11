@@ -73,6 +73,8 @@ namespace Cable.Host
         public int Port { get { return _currentPort; } }
         public string ScopeFile { get; set; }
         public string AdapterName { get; set; }
+        /// <summary>Outbound URI (socks5://, http://, vless://) applied to scoped traffic.</summary>
+        public string OutboundUri { get; set; }
 
         private void DialersTrace()
         {
@@ -273,6 +275,15 @@ namespace Cable.Host
             profile.Mode = mode;
             profile.Log = Log;
             profile.UseDnsTagScope = true;
+            if (!string.IsNullOrEmpty(OutboundUri))
+            {
+                OutboundSpec outbound;
+                string outboundError;
+                if (!OutboundSpec.TryParse(OutboundUri, out outbound, out outboundError))
+                    throw new InvalidOperationException("çıkış tanımı geçersiz: " + outboundError);
+                profile.Outbound = outbound;
+                Log("çıkış: " + outbound.Display);
+            }
             foreach (string name in _scope) profile.ProcessNames.Add(name);
             if (!string.IsNullOrEmpty(ScopeFile))
             {
@@ -320,10 +331,11 @@ namespace Cable.Host
             CableStatus status = _engine == null ? new CableStatus() : _engine.Status;
             var json = new StringBuilder();
             json.Append("{");
-            json.Append("\"app\":\"CableEngine\",\"version\":\"0.1.0\",");
+            json.Append("\"app\":\"CableEngine\",\"version\":\"").Append(Json.Escape(AppInfo.Version)).Append("\",\"build\":\"").Append(Json.Escape(AppInfo.Commit)).Append("\",");
             json.Append("\"port\":").Append(_currentPort).Append(",");
             json.Append("\"running\":").Append(status.Running ? "true" : "false").Append(",");
             json.Append("\"mode\":\"").Append(Json.Escape(status.Mode)).Append("\",");
+            json.Append("\"outbound\":\"").Append(Json.Escape(status.Outbound)).Append("\",");
             json.Append("\"adapter\":\"").Append(Json.Escape(status.Adapter)).Append("\",");
             json.Append("\"tun\":\"").Append(Json.Escape(status.TunAddress)).Append("\",");
             json.Append("\"healthy\":").Append(status.TunnelHealthy ? "true" : "false").Append(",");

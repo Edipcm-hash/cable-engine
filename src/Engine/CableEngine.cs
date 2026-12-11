@@ -34,6 +34,7 @@ namespace Cable.Engine
         private IDialer _frag;
         private IDialer _direct;
         private IDialer _warp;
+        private IDialer _primary;
         private WireGuardTunnel _wireGuard;
         private UdpRelay _udp;
         private Dns.DnsResolver _dns;
@@ -118,6 +119,20 @@ namespace Cable.Engine
                 : new FragDirectDialer(_physical, _profile.DialTimeoutMs);
             _warp = _profile.Mode == "warp" ? new WarpDialer(_profile.WarpAddress, _profile.DialTimeoutMs) : null;
 
+            // A profile outbound (SOCKS5, HTTP CONNECT, VLESS, warp, direct) replaces the mode's
+            // default for scoped traffic. The mode still decides how packets are captured.
+            if (_profile.Outbound != null)
+            {
+                if (_profile.Outbound.Kind == OutboundKind.Warp && _profile.Mode != "warp")
+                    throw new InvalidOperationException("warp çıkışı için --mode warp gerekli");
+                _primary = OutboundSpec.CreateDialer(_profile.Outbound, _physical, _profile.DialTimeoutMs, _profile.WarpAddress);
+                _status.Outbound = _profile.Outbound.Display;
+            }
+            else
+            {
+                _status.Outbound = _profile.Mode == "warp" ? "warp" : "dpi";
+            }
+
             if (_profile.Mode == "warp")
             {
                 _profile.WireGuard.Interface = _physical;
@@ -143,7 +158,8 @@ namespace Cable.Engine
 
             _status.Running = true;
             _status.TunUp = true;
-            Log("tünel başladı · " + _profile.Mode + " · " + _profile.TunnelAddress + " · " + _physical);
+            Log("tünel başladı · " + _profile.Mode + " · " + _profile.TunnelAddress + " · " + _physical +
+                " · çıkış " + _status.Outbound);
 
         }
 
@@ -413,7 +429,7 @@ namespace Cable.Engine
         private void ProbeLatency()
         {
             if (_probeBusy) return;
-            IDialer dialer = _profile.Mode == "warp" ? (IDialer)_warp : _frag;
+            IDialer dialer = _primary ?? (_profile.Mode == "warp" ? (IDialer)_warp : _frag);
             if (dialer == null) return;
             _probeBusy = true;
             ThreadPool.QueueUserWorkItem(delegate
@@ -491,6 +507,7 @@ namespace Cable.Engine
             }
             if (!scoped) return _direct;
 
+            if (_primary != null) return _primary;
             if (_profile.Mode == "warp") return _warp;
             return _frag ?? _direct;
         }

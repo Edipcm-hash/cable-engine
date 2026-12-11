@@ -1,0 +1,40 @@
+name: ci
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build and run the vector suite
+        shell: powershell
+        run: .\build.ps1 -Selftest
+
+      - name: AEAD throughput floor
+        shell: powershell
+        run: |
+          $output = & .\dist\cable.exe --bench --seconds 2 | Out-String
+          Write-Host $output
+          $match = [regex]::Match($output, 'AEAD:\s*([0-9.,]+)\s*MB/s')
+          if (-not $match.Success) { throw 'bench output not understood' }
+          $speed = [double]::Parse(($match.Groups[1].Value -replace ',', '.'), [Globalization.CultureInfo]::InvariantCulture)
+          if ($speed -lt 80) { throw "AEAD too slow: $speed MB/s" }
+
+      - name: Outbound matrix (SOCKS5, HTTP, VLESS, TLS)
+        shell: powershell
+        run: .\test\egress.ps1
+
+      - name: Upload binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: cable-exe
+          path: dist/cable.exe
+          if-no-files-found: error

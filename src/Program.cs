@@ -6,7 +6,9 @@ namespace Cable
     internal static class AppInfo
     {
         public const string Product = "Cable Engine";
-        public const string Version = "0.1.0";
+        public static readonly string Version = BuildInfo.Version;
+        public static readonly string Commit = BuildInfo.Commit;
+        public static readonly string BuiltAt = BuildInfo.BuiltAt;
         public const string EngineFile = "cable.exe";
     }
 
@@ -30,7 +32,7 @@ namespace Cable
                     case "--status":
                         return StatusCommand.Run(args);
                     case "--version":
-                        Console.WriteLine(AppInfo.Product + " " + AppInfo.Version);
+                        Console.WriteLine(AppInfo.Product + " " + AppInfo.Version + " (" + AppInfo.Commit + ")");
                         return 0;
                     case "--bench":
                         return Bench.Run(args);
@@ -51,7 +53,7 @@ namespace Cable
                     case "run":
                         return Compat.SingBoxCompat.Run(args);
                     case "version":
-                        Console.WriteLine(AppInfo.Product + " " + AppInfo.Version);
+                        Console.WriteLine(AppInfo.Product + " " + AppInfo.Version + " (" + AppInfo.Commit + ")");
                         return 0;
                     case "check":
                         return Compat.SingBoxCompat.Check(args);
@@ -61,6 +63,8 @@ namespace Cable
                         return DnsTestCommand.Run(args);
                     case "--udp-test":
                         return UdpTestCommand.Run(args);
+                    case "--egress-test":
+                        return EgressTestCommand.Run(args);
                     default:
                         Console.Error.WriteLine("bilinmeyen komut: " + args[0]);
                         PrintHelp();

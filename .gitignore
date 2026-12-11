@@ -5,3 +5,6 @@ test/*.err
 test/*.json
 obj/
 bin/
+test/certs/
+src/BuildInfo.g.cs
+test/results/

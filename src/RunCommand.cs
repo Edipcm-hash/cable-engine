@@ -28,6 +28,7 @@ namespace Cable
             string accountPath = WarpAccountFile.DefaultPath;
             bool plain = false;
             int hold = 0;
+            string outbound = "";
             var extraScope = new System.Collections.Generic.List<string>();
 
             for (int i = 1; i < args.Length; i++)
@@ -42,6 +43,7 @@ namespace Cable
                 if (args[i] == "--port" && i + 1 < args.Length) { int.TryParse(args[++i], out port); continue; }
                 if (args[i] == "--account" && i + 1 < args.Length) { accountPath = args[++i]; continue; }
                 if (args[i] == "--plain") { plain = true; continue; }
+                if (args[i] == "--outbound" && i + 1 < args.Length) { outbound = args[++i]; continue; }
                 if (args[i] == "--hold" && i + 1 < args.Length) { int.TryParse(args[++i], out hold); continue; }
                 if (args[i] == "--scope" && i + 1 < args.Length)
                 {
@@ -54,6 +56,17 @@ namespace Cable
             profile.Mode = mode;
             profile.WintunPath = wintun;
             profile.FragPort = fragPort;
+            if (!string.IsNullOrEmpty(outbound))
+            {
+                OutboundSpec spec;
+                string outboundError;
+                if (!OutboundSpec.TryParse(outbound, out spec, out outboundError))
+                {
+                    Console.Error.WriteLine("çıkış geçersiz: " + outboundError);
+                    return 2;
+                }
+                profile.Outbound = spec;
+            }
             profile.Log = delegate(string message) { Console.WriteLine("  · " + message); };
             SplittingEgress.Trace = delegate(string message) { Console.WriteLine("  » " + message); };
             foreach (string name in extraScope) profile.ProcessNames.Add(name);

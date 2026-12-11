@@ -1,5 +1,41 @@
 # Değişiklik günlüğü
 
+## 2.0.0-dev — kendi sunucun (devam ediyor)
+
+### Egress çeşitliliği
+
+- **`OutboundSpec` + `--outbound <uri>`**: kapsam içi trafiğin internet bacağı artık modun
+  varsayılanı yerine adlandırılmış bir çıkışa gider. `direct://`, `dpi://`, `warp://`,
+  `socks5://[user:pass@]host:port`, `http://[user:pass@]host:port`,
+  `vless://uuid@host:port?security=tls&sni=...&insecure=1`.
+- **SOCKS5** (RFC 1928) + kullanıcı/şifre (RFC 1929); alan adı hedefi ATYP 3 ile taşınır,
+  DNS çözümü sunucuda kalır.
+- **HTTP CONNECT** + Basic proxy kimlik doğrulaması.
+- **VLESS/TCP**, isteğe bağlı TLS (SslStream) ile; UUID ve şifre loglara yazılmaz. REALITY ve
+  WebSocket bilerek reddedilir: yarım destek, şifreli görünen açık bağlantıdan kötüdür.
+- Motor, çıkışı `/v1/status` içinde `outbound` alanıyla bildirir; gecikme ölçümü artık gerçek
+  çıkışı sınar.
+- **`--egress-test <uri> --target host:port`**: TUN, rota ve yönetici hakkı olmadan tek bir
+  çıkışı uçtan uca doğrular (yankı sunucusuna yaz, aynısını geri al).
+
+### Test ve altyapı
+
+- `test/egress_servers.py`: loopback üzerinde echo, SOCKS5 (auth'lu/auth'suz), HTTP CONNECT ve
+  VLESS (düz + TLS) sunucuları; `test/make-cert.ps1` dış araç olmadan PEM sertifika üretir.
+- `test/egress.ps1`: 9 senaryo — SOCKS5 IP/alan adı/kimlik, HTTP düz/kimlik, VLESS TCP/TLS ve
+  iki negatif durum (yanlış UUID, yanlış proxy şifresi) **9/9**.
+- **CI** (`.github/workflows/ci.yml`): derleme + `--selftest` (51/51) + AEAD tabanı + egress
+  matrisi, her push ve PR'da.
+- **Sürüm tek kaynağı**: `VERSION` + derleme sırasında üretilen `BuildInfo.g.cs` (git sha,
+  derleme zamanı). `--version` artık `2.0.0-dev (sha)` yazar; `/v1/status` `build` alanı taşır.
+
+### Kaynak eşitleme
+
+- Ürün ağacında kalan altı sıcak yol dosyası (owner tablosu 4-tuple + 250 ms TTL, DNS
+  single-flight, bağlantı başına adres baytları, paylaşılan CSPRNG, `Ipv4.TryParse` ara dizi
+  yok, DNS test bayrakları) yayımlanan depoya geri alındı: yayımlanan kaynak artık gönderilen
+  ikiliyle aynı.
+
 ## 0.1.0 — v1.0 adayı
 
 İlk sürüm: sing-box'ın yerini alan, sıfırdan yazılmış C# tünel motoru.

@@ -1,12 +1,17 @@
 using System;
 using System.Collections.Generic;
 using System.Net;
+using Cable.Net;
 
 namespace Cable.Engine
 {
     internal sealed class CableProfile
     {
         public string Mode = "dpi";                 // warp | dpi
+
+        /// <summary>Where scoped connections go on the internet leg. Null keeps the mode default.</summary>
+        public OutboundSpec Outbound;
+
         public string AdapterName = "Cable";
         public string WintunPath = @"C:\ProgramData\NestOfNET\wintun.dll";
         public IPAddress TunnelAddress = IPAddress.Parse("172.20.0.1");
@@ -44,6 +49,7 @@ namespace Cable.Engine
         public string TunAddress = "";
         public bool TunUp;
         public bool TunnelHealthy;
+        public string Outbound = "";
         public string LastError = "";
         public int ActiveConnections;
         public long TcpConnections;

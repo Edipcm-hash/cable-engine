@@ -46,14 +46,17 @@ namespace Cable
             for (int i = 1; i < args.Length; i++) if (args[i] == "--log" && i + 1 < args.Length) logPath = args[++i];
             string adapter = "Cable";
             string scopeFile = "";
+            string outbound = "";
             for (int i = 1; i < args.Length; i++)
             {
                 if (args[i] == "--scope-file" && i + 1 < args.Length) { scopeFile = args[++i]; continue; }
                 if (args[i] == "--adapter" && i + 1 < args.Length) { adapter = args[++i]; continue; }
+                if (args[i] == "--outbound" && i + 1 < args.Length) { outbound = args[++i]; continue; }
             }
             var host = new ControlHost(port, token, accountPath, scope, domains, logPath);
             host.ScopeFile = scopeFile;
             host.AdapterName = adapter;
+            host.OutboundUri = outbound;
             host.Run();
             Console.WriteLine("CABLE_READY " + host.Port);
             Console.Out.Flush();
