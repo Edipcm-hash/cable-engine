@@ -18,6 +18,11 @@ namespace Cable.Engine
         public int TunnelPrefix = 30;
         public int Mtu = 1280;
 
+        /// <summary>"off" or "block": in block mode IPv6 packets are captured and refused.</summary>
+        public string IpV6 = "off";
+        public string V6CaptureAddress = "fd00:cab1:e::1";
+        public int V6Prefix = 126;
+
         public int FragPort = 0;   // 0 = in-process TLS recorder; >0 = external proxy (tests only)
 
         public IPAddress WarpAddress;
@@ -57,6 +62,7 @@ namespace Cable.Engine
         public long BytesDown;
         public long PacketsIn;
         public long PacketsOut;
+        public long V6Rejected;
         public int LatencyMs = -1;
         public long RxBps;
         public long TxBps;

@@ -29,6 +29,7 @@ namespace Cable
             KdfVectors(verbose);
             HandshakeLoopback(verbose);
             WireVectors(verbose);
+            Ipv6Vectors(verbose);
             new Cable.Tcp.TcpSelfTest().Run(delegate(string name, bool ok, string detail) { Check(name, ok, detail); });
             AeadBench(verbose);
 
@@ -80,6 +81,95 @@ namespace Cable
             byte[] data = new byte[count];
             for (int i = 0; i < count; i++) data[i] = (byte)i;
             return data;
+        }
+
+        /// <summary>
+        /// The IPv6 block has to be provable without a TUN: parse a captured packet and check
+        /// that the refusal we send back is well formed, including its checksum.
+        /// </summary>
+        private static void Ipv6Vectors(bool verbose)
+        {
+            byte[] syn = V6Tcp(1234, 443, 0x12345678);
+            Cable.Net.IpPacket parsed;
+            Check("ipv6: SYN ayrıştırma",
+                Cable.Net.Ipv6.TryParse(syn, syn.Length, out parsed) && parsed != null &&
+                parsed.SourcePort == 1234 && parsed.DestinationPort == 443 && parsed.Protocol == 6, null);
+
+            byte[] rst = Cable.Net.Ipv6.BuildReject(syn, syn.Length);
+            Check("ipv6: TCP RST üretildi", rst != null && rst.Length == 60 && rst[6] == 6, null);
+            if (rst != null)
+            {
+                Check("ipv6: RST portları takas",
+                    ((rst[40] << 8) | rst[41]) == 443 && ((rst[42] << 8) | rst[43]) == 1234, null);
+                Check("ipv6: RST bayrakları", (rst[53] & 0x04) != 0 && (rst[53] & 0x10) != 0, null);
+                Check("ipv6: RST checksum", V6ChecksumValid(rst, 6), null);
+            }
+
+            byte[] udp = V6Udp(5353, 53, new byte[] { 0xde, 0xad, 0xbe, 0xef });
+            byte[] unreachable = Cable.Net.Ipv6.BuildReject(udp, udp.Length);
+            Check("ipv6: ICMPv6 port unreachable",
+                unreachable != null && unreachable[6] == 58 && unreachable[40] == 1 && unreachable[41] == 4, null);
+            if (unreachable != null) Check("ipv6: ICMPv6 checksum", V6ChecksumValid(unreachable, 58), null);
+
+            Check("ipv6: uzantı başlığı reddedilir",
+                Cable.Net.Ipv6.BuildReject(V6WithHopByHop(), 40) == null, null);
+        }
+
+        private static byte[] V6Tcp(int sourcePort, int destinationPort, int sequence)
+        {
+            var packet = new byte[60];
+            packet[0] = 0x60; packet[4] = 0; packet[5] = 20; packet[6] = 6; packet[7] = 64;
+            packet[8] = 0x20; packet[9] = 0x01; packet[10] = 0x0d; packet[11] = 0xb8; packet[23] = 0x01;
+            packet[24] = 0x20; packet[25] = 0x01; packet[26] = 0x0d; packet[27] = 0xb8; packet[39] = 0x02;
+            packet[40] = (byte)(sourcePort >> 8); packet[41] = (byte)sourcePort;
+            packet[42] = (byte)(destinationPort >> 8); packet[43] = (byte)destinationPort;
+            packet[44] = (byte)(sequence >> 24); packet[45] = (byte)(sequence >> 16);
+            packet[46] = (byte)(sequence >> 8); packet[47] = (byte)sequence;
+            packet[52] = 0x50; packet[53] = 0x02;
+            return packet;
+        }
+
+        private static byte[] V6Udp(int sourcePort, int destinationPort, byte[] payload)
+        {
+            var packet = new byte[48 + payload.Length];
+            packet[0] = 0x60; packet[4] = 0; packet[5] = (byte)(8 + payload.Length); packet[6] = 17; packet[7] = 64;
+            packet[8] = 0x20; packet[9] = 0x01; packet[10] = 0x0d; packet[11] = 0xb8; packet[23] = 0x01;
+            packet[24] = 0x20; packet[25] = 0x01; packet[26] = 0x0d; packet[27] = 0xb8; packet[39] = 0x02;
+            packet[40] = (byte)(sourcePort >> 8); packet[41] = (byte)sourcePort;
+            packet[42] = (byte)(destinationPort >> 8); packet[43] = (byte)destinationPort;
+            packet[44] = (byte)((8 + payload.Length) >> 8); packet[45] = (byte)(8 + payload.Length);
+            Buffer.BlockCopy(payload, 0, packet, 48, payload.Length);
+            return packet;
+        }
+
+        private static byte[] V6WithHopByHop()
+        {
+            var packet = new byte[40];
+            packet[0] = 0x60; packet[6] = 0;   // next header 0 = hop-by-hop
+            return packet;
+        }
+
+        /// <summary>One's complement sum over pseudo header + upper layer must fold to 0xFFFF.</summary>
+        private static bool V6ChecksumValid(byte[] packet, int nextHeader)
+        {
+            int offset = 40;
+            int length = packet.Length - offset;
+            long sum = 0;
+            for (int i = 0; i < 16; i += 2)
+            {
+                sum += (packet[8 + i] << 8) | packet[9 + i];
+                sum += (packet[24 + i] << 8) | packet[25 + i];
+            }
+            sum += length;
+            sum += nextHeader;
+            for (int i = 0; i < length; i += 2)
+            {
+                int high = packet[offset + i];
+                int low = i + 1 < length ? packet[offset + i + 1] : 0;
+                sum += (high << 8) | low;
+            }
+            while ((sum >> 16) != 0) sum = (sum & 0xFFFF) + (sum >> 16);
+            return (sum & 0xFFFF) == 0xFFFF;
         }
 
         private static void Blake2sVectors(bool verbose)

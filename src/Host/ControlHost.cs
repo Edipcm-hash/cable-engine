@@ -75,6 +75,10 @@ namespace Cable.Host
         public string AdapterName { get; set; }
         /// <summary>Outbound URI (socks5://, http://, vless://) applied to scoped traffic.</summary>
         public string OutboundUri { get; set; }
+        /// <summary>"block" captures and refuses IPv6 instead of letting it out on the line.</summary>
+        public string IpV6 { get; set; }
+        /// <summary>Explicit wintun.dll path; empty keeps the profile default.</summary>
+        public string WintunPath { get; set; }
 
         private void DialersTrace()
         {
@@ -275,6 +279,8 @@ namespace Cable.Host
             profile.Mode = mode;
             profile.Log = Log;
             profile.UseDnsTagScope = true;
+            if (!string.IsNullOrEmpty(IpV6)) profile.IpV6 = IpV6;
+            if (!string.IsNullOrEmpty(WintunPath)) profile.WintunPath = WintunPath;
             if (!string.IsNullOrEmpty(OutboundUri))
             {
                 OutboundSpec outbound;
@@ -343,6 +349,7 @@ namespace Cable.Host
             json.Append("\"tcpTotal\":").Append(status.TcpConnections).Append(",");
             json.Append("\"packetsIn\":").Append(status.PacketsIn).Append(",");
             json.Append("\"packetsOut\":").Append(status.PacketsOut).Append(",");
+            json.Append("\"v6Rejected\":").Append(status.V6Rejected).Append(",");
             json.Append("\"bytesUp\":").Append(status.BytesUp).Append(",");
             json.Append("\"bytesDown\":").Append(status.BytesDown).Append(",");
             json.Append("\"handshakeMs\":").Append(status.HandshakeMs).Append(",");

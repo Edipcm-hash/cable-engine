@@ -2,7 +2,20 @@
 
 ## 2.0.0-dev — kendi sunucun (devam ediyor)
 
-### Egress çeşitliliği
+'### IPv6: yakala ve reddet
+
+- `--ipv6 block`: TUN adaptörüne `fd00:cab1:e::1/126` yakalama adresi ile `::/1` ve `8000::/1`
+  rotaları kurulur; gelen her v6 paketi TCP RST (SYN'e RST|ACK) veya ICMPv6 port unreachable
+  ile yanıtlanır. Uzantı başlıklı paketler sınıflandırılamadığı için düşürülür — düşen paket
+  sızıntı değildir.
+- Rotaların gerçekten tabloda olduğu ve adresin `bind()` ile bağlanabildiği doğrulanır; kurulum
+  başarısızsa uyarı loglanır ve mod etkin sayılmaz.
+- `--run`/`--host` üzerinde `--ipv6 block`; `/v1/status` içinde `v6Rejected` sayacı.
+- **Canlı kanıt** (`test\leaks.ps1`, bu makinede): yakalama adresi ve iki rota kuruldu, literal
+  bir v6 hedefe bağlantı 2 sn'de reddedildi, 71 v6 paketi sayıldı, Discord v4 tünelinden 200,
+  kapsam dışı gerçek IP korundu, kapanışta 0 artık rota — **10/10**.
+
+### Egress çeşitliliği'
 
 - **`OutboundSpec` + `--outbound <uri>`**: kapsam içi trafiğin internet bacağı artık modun
   varsayılanı yerine adlandırılmış bir çıkışa gider. `direct://`, `dpi://`, `warp://`,

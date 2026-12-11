@@ -39,6 +39,7 @@ namespace Cable.Engine
         private UdpRelay _udp;
         private Dns.DnsResolver _dns;
         private long _wgPackets;
+        private long _v6Rejected;
         private bool _routesInstalled;
 
 
@@ -112,6 +113,19 @@ namespace Cable.Engine
             if (!NetworkConfig.IsAddressLocal(_profile.TunnelAddress.ToString()))
                 throw new InvalidOperationException("tünel adresi bağlanamadı (DAD?)");
             _routesInstalled = true;
+
+            if (_profile.IpV6 == "block")
+            {
+                string v6Error;
+                bool v6 = FastConfig.ConfigureV6(tunnelIndex, _profile.V6CaptureAddress, _profile.V6Prefix, _profile.Mtu, out v6Error);
+                if (!v6)
+                {
+                    Log("IPv6 yapılandırması hızlı yoldan olmadı (" + v6Error + "), PowerShell'e dönülüyor");
+                    if (!NetworkConfig.ConfigureV6(_profile.AdapterName, _profile.V6CaptureAddress, _profile.V6Prefix,
+                            _profile.Mtu, out v6Error))
+                        Log("uyarı: IPv6 bloğu etkin değil, v6 trafiği sızabilir: " + v6Error);
+                }
+            }
 
             _direct = new DirectDialer(_physical, _profile.DialTimeoutMs);
             _frag = _profile.FragPort > 0
@@ -228,6 +242,20 @@ namespace Cable.Engine
         // ------------------------------------------------------------ data path --
         private void OnTunPacket(byte[] packet, int length)
         {
+            if (packet != null && length > 0 && (packet[0] >> 4) == 6)
+            {
+                // IPv6 is not tunnelled yet. In block mode we capture it and answer with a
+                // refusal, so a scoped app cannot silently leave on the real line.
+                if (_profile.IpV6 == "block")
+                {
+                    Interlocked.Increment(ref _v6Rejected);
+                    byte[] refuse = Ipv6.BuildReject(packet, length);
+                    TunDevice tun = _tun;
+                    if (refuse != null && tun != null) tun.Send(refuse, refuse.Length);
+                }
+                return;
+            }
+
             IpPacket ip;
             if (!Ipv4.TryParse(packet, length, out ip)) return;
 
@@ -306,6 +334,7 @@ namespace Cable.Engine
                     _status.PacketsIn = tun.PacketsIn;
                     _status.PacketsOut = tun.PacketsOut;
                 }
+                _status.V6Rejected = Interlocked.Read(ref _v6Rejected);
                 if (_wireGuard != null)
                 {
                     _status.HandshakeMs = _wireGuard.HandshakeRttMs;

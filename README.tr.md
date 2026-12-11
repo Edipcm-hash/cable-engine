@@ -47,6 +47,10 @@ adları tünelden geçer, geri kalan her şey normal hattında ve gerçek IP'sin
 - **Zehirlenemeyen DNS.** UDP/53 kaçırılır, **tünelin içinden** DoH ile çözülür, TTL önbelleği
   tutulur ve cevaplar etiketlenir; böylece alan adı kuralı o adrese giden sonraki bağlantıları
   da eşleyebilir.
+- **IPv6 yakalanır, sızmaz.** `--ipv6 block` ile TUN adaptörüne `::/1` ve `8000::/1`
+  rotaları ile bir yakalama adresi verilir; her v6 paketi TCP RST veya ICMPv6 port unreachable
+  ile yanıtlanır. Kapsam içi uygulama gerçek v6 hattından sessizce çıkamaz: bir saniye içinde
+  başarısız olur ve v4'e düşer. `/v1/status` içindeki `v6Rejected` bunları sayar.
 - **UDP.** Discord sesi ve QUIC: `warp` modunda WireGuard'a paket NAT, `dpi` modunda akış başına
   fiziksel soket.
 - **İnternet bacağında çekirdek TCP.** `warp` modunda uygulamanın TCP'si yerelde sonlandırılır,
@@ -186,8 +190,8 @@ Aşağıdakilerin tamamı Windows 11 25H2, x64 ve bir Türk ISP hattında ölç�
 
 ## 8. Sınırlar ve yol haritası
 
-- **Tünel şimdilik yalnız IPv4**; IPv6 iç destek sıradaki özellik. Bugün kapsamdaki bir uygulamanın
-  v6 bağlantısı tünellenmez; v6'lı bir hatta v6'yı kapatmak ya da o sürümü beklemek gerekir.
+- **Tünel şimdilik yalnız IPv4**; IPv6 henüz tünellenmiyor. `block` modunda yakalanıp
+  reddediliyor (hızlı başarısız, sızıntı yok); tam v6 tünellemesi sıradaki özellik.
 - **WARP modu geliştirme hattında canlı doğrulanamadı**: 12 uç/port (2408/500/1701/4500)
   kombinasyonunun tamamı sıfır paket döndürdü. WireGuard çekirdeği bağımsız bir eşle doğrulandı;
   WARP yolu Cloudflare'ın yanıt verdiği bir hat gerektiriyor.

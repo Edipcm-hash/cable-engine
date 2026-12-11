@@ -90,6 +90,55 @@ namespace Cable.Net
             catch { return false; }
         }
 
+        public static bool IsAddressLocal6(string address)
+        {
+            try
+            {
+                using (var socket = new Socket(AddressFamily.InterNetworkV6, SocketType.Stream, ProtocolType.Tcp))
+                {
+                    socket.Bind(new IPEndPoint(IPAddress.Parse(address), 0));
+                    return true;
+                }
+            }
+            catch { return false; }
+        }
+
+        /// <summary>
+        /// Fallback for IPv6 capture when the netsh fast path fails: address, MTU and the two
+        /// on-link halves. The route check is what proves the block is real, not just configured.
+        /// </summary>
+        public static bool ConfigureV6(string adapter, string address, int prefixLength, int mtu, out string error)
+        {
+            error = "";
+            var script = new StringBuilder();
+            script.Append("$ErrorActionPreference='SilentlyContinue';");
+            script.Append("$n='").Append(adapter).Append("';");
+            script.Append("Set-NetIPInterface -InterfaceAlias $n -AddressFamily IPv6 -DadTransmits 0;");
+            script.Append("New-NetIPAddress -InterfaceAlias $n -IPAddress '").Append(address)
+                  .Append("' -PrefixLength ").Append(prefixLength.ToString(CultureInfo.InvariantCulture)).Append(" | Out-Null;");
+            script.Append("Set-NetIPInterface -InterfaceAlias $n -AddressFamily IPv6 -NlMtu ")
+                  .Append(mtu.ToString(CultureInfo.InvariantCulture)).Append(";");
+            script.Append("Remove-NetRoute -DestinationPrefix '::/1' -InterfaceAlias $n -Confirm:$false | Out-Null;");
+            script.Append("Remove-NetRoute -DestinationPrefix '8000::/1' -InterfaceAlias $n -Confirm:$false | Out-Null;");
+            script.Append("New-NetRoute -DestinationPrefix '::/1' -InterfaceAlias $n -RouteMetric 1 | Out-Null;");
+            script.Append("New-NetRoute -DestinationPrefix '8000::/1' -InterfaceAlias $n -RouteMetric 1 | Out-Null;");
+            script.Append("if ((Get-NetRoute -DestinationPrefix '::/1' -InterfaceAlias $n -ErrorAction SilentlyContinue) -and ");
+            script.Append("(Get-NetRoute -DestinationPrefix '8000::/1' -InterfaceAlias $n -ErrorAction SilentlyContinue)) { 'V6OK' } else { 'V6FAIL' }");
+            string output;
+            RunPs(script.ToString(), out output);
+            if (output.IndexOf("V6OK", StringComparison.Ordinal) < 0)
+            {
+                error = "v6 rotaları kurulamadı: " + output.Trim();
+                return false;
+            }
+            if (!IsAddressLocal6(address))
+            {
+                error = "v6 adresi bağlanmadı (DAD?)";
+                return false;
+            }
+            return true;
+        }
+
         public static bool SetAddress(string adapter, string address, int prefixLength, int mtu, out string error)
         {
             error = "";

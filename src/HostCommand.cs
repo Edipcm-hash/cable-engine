@@ -47,16 +47,22 @@ namespace Cable
             string adapter = "Cable";
             string scopeFile = "";
             string outbound = "";
+            string ipv6 = "off";
+            string wintun = "";
             for (int i = 1; i < args.Length; i++)
             {
                 if (args[i] == "--scope-file" && i + 1 < args.Length) { scopeFile = args[++i]; continue; }
                 if (args[i] == "--adapter" && i + 1 < args.Length) { adapter = args[++i]; continue; }
                 if (args[i] == "--outbound" && i + 1 < args.Length) { outbound = args[++i]; continue; }
+                if (args[i] == "--ipv6" && i + 1 < args.Length) { ipv6 = args[++i]; continue; }
+                if (args[i] == "--wintun" && i + 1 < args.Length) { wintun = args[++i]; continue; }
             }
             var host = new ControlHost(port, token, accountPath, scope, domains, logPath);
             host.ScopeFile = scopeFile;
             host.AdapterName = adapter;
             host.OutboundUri = outbound;
+            host.IpV6 = ipv6;
+            host.WintunPath = wintun;
             host.Run();
             Console.WriteLine("CABLE_READY " + host.Port);
             Console.Out.Flush();

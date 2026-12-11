@@ -48,6 +48,10 @@ go through the tunnel, everything else keeps the normal route and the real IP.
 - **DNS that cannot be poisoned.** UDP/53 is intercepted, resolved over DoH *through the
   tunnel*, cached by TTL, and the answers are tagged so a domain rule can match later
   connections to that address.
+- **IPv6 is captured, not leaked.** With `--ipv6 block` the TUN adapter gets `::/1` and
+  `8000::/1` plus a capture address, and every v6 packet is answered with a TCP RST or an
+  ICMPv6 port unreachable. A scoped app cannot silently leave on the real v6 line: it fails in
+  about a second and falls back to v4. `v6Rejected` in `/v1/status` counts them.
 - **UDP.** Discord voice and QUIC: packet NAT into WireGuard in `warp` mode, a physical socket
   per flow in `dpi` mode.
 - **Kernel-grade TCP on the internet leg.** In `warp` mode the app's TCP is terminated locally,
@@ -187,9 +191,8 @@ Everything below was measured on Windows 11 25H2, x64, on a Turkish ISP line.
 
 ## 8. Limits and roadmap
 
-- **IPv4 only in the tunnel** for now; IPv6 inner support is the next feature. Today a v6
-  connection from a scoped app is not tunneled, so on a v6-capable line prefer disabling v6 or
-  wait for that release.
+- **IPv4 only in the tunnel** for now. IPv6 is not tunnelled yet: in `block` mode it is
+  captured and refused (fail fast, no leak); full v6 tunnelling is the next feature.
 - **WARP mode could not be verified live** on the development line: all 12 endpoint/port pairs
   (2408/500/1701/4500) returned zero datagrams. The WireGuard core is verified against an
   independent peer; the WARP path needs a line where Cloudflare answers.
